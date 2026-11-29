@@ -16,11 +16,6 @@
       color: #0F172A;
     }
 
-    /* 唯讀檢視模式：自動隱藏所有編輯、新增、刪除與設定控制項 */
-    body.readonly-mode .readonly-hide {
-      display: none !important;
-    }
-
     /* 細緻捲軸 */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -107,36 +102,32 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                 本機展示模式
               </span>
-              <span id="readonlyBadge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                唯讀檢視
-              </span>
             </div>
             <p id="headerDateInfo" class="text-xs text-slate-500 mt-0.5"></p>
           </div>
         </div>
 
-        <!-- 右側：全年度週次切換與主要功能按鈕 -->
+        <!-- 右側：全年度每週（日～六）選擇器與主要功能按鈕 -->
         <div class="flex flex-wrap items-center gap-2">
-          <!-- 全年度（西元年 + 星期日～星期六）週次選擇器 -->
-          <div class="inline-flex items-center bg-slate-100 rounded-lg p-1 border border-slate-200/80">
-            <button onclick="changeWeek(-1)" title="上一週" class="p-1.5 rounded-md hover:bg-white hover:shadow-sm text-slate-600 transition">
+          <!-- 全年度（西元年｜星期日～星期六）週次選擇器 -->
+          <div class="inline-flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200/80 gap-0.5">
+            <button onclick="changeWeek(-1)" title="上一週" class="p-1.5 rounded-lg hover:bg-white hover:shadow-sm text-slate-600 transition">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
             </button>
 
-            <div class="px-1.5 sm:px-2 flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-              <select id="yearSelector" onchange="selectYear(this.value)" title="選擇西元年份" class="bg-transparent font-bold text-slate-700 focus:outline-none cursor-pointer">
+            <div class="flex items-center gap-1 px-1.5 text-sm font-semibold text-slate-800">
+              <select id="yearSelector" onchange="selectYear(this.value)" aria-label="選擇年份" class="bg-transparent font-bold text-slate-700 focus:outline-none cursor-pointer pr-0.5">
               </select>
               <span class="text-slate-300">|</span>
-              <select id="weekSelector" onchange="selectWeekKey(this.value)" title="選擇星期日～星期六週次" class="bg-transparent font-bold text-slate-900 focus:outline-none cursor-pointer max-w-[205px] sm:max-w-none">
+              <select id="weekSelector" onchange="selectWeek(this.value)" aria-label="選擇週次" class="bg-transparent font-bold text-slate-900 focus:outline-none cursor-pointer text-xs sm:text-sm max-w-[205px] sm:max-w-none">
               </select>
             </div>
 
-            <button onclick="changeWeek(1)" title="下一週" class="p-1.5 rounded-md hover:bg-white hover:shadow-sm text-slate-600 transition">
+            <button onclick="changeWeek(1)" title="下一週" class="p-1.5 rounded-lg hover:bg-white hover:shadow-sm text-slate-600 transition">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
 
-            <button id="btnGoToday" onclick="goToCurrentWeek()" title="快速回到今天所屬週次" class="ml-1 px-2 py-1 rounded-md text-xs font-semibold transition">
+            <button id="btnGoThisWeek" onclick="goToThisWeek()" title="快速回到本週" class="ml-0.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition">
               本週
             </button>
           </div>
@@ -159,7 +150,7 @@
             <span>簡報投影</span>
           </button>
 
-          <!-- 紀錄列印與匯出下拉選單 (LINE 摘要 / PDF / Word / CSV) -->
+          <!-- 紀錄列印與匯出下拉選單 (PDF / Word / CSV) -->
           <div id="exportMenuWrapper" class="relative">
             <button onclick="toggleExportMenu()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
               <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -169,16 +160,8 @@
               <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
             </button>
 
-            <div id="exportDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-40">
-              <div class="px-3 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">快速分享與會議紀錄</div>
-              <button onclick="closeExportMenu(); copyLineSummary();" class="w-full px-3.5 py-2.5 text-left text-sm text-slate-700 hover:bg-emerald-50/80 flex items-center gap-2.5 transition">
-                <span class="w-7 h-7 rounded-lg bg-[#06C755] text-white flex items-center justify-center shrink-0 font-bold text-[10px] tracking-tight">LINE</span>
-                <div>
-                  <div class="font-semibold text-slate-800 leading-tight">複製 LINE 群組摘要</div>
-                  <div class="text-[11px] text-slate-400">一鍵轉發全校教師群組</div>
-                </div>
-              </button>
-              <div class="my-1 border-t border-slate-100"></div>
+            <div id="exportDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-40">
+              <div class="px-3 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">本週會議紀錄輸出</div>
               <button onclick="closeExportMenu(); triggerPrint();" class="w-full px-3.5 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition">
                 <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
@@ -205,8 +188,8 @@
             </div>
           </div>
 
-          <!-- 系統與雲端設定（唯讀隱藏） -->
-          <button onclick="openSettingsModal()" title="系統與 GAS 雲端串接設定" class="readonly-hide inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
+          <!-- 系統與雲端設定 -->
+          <button onclick="openSettingsModal()" title="系統與 GAS 雲端串接設定" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition">
             <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
               <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -214,8 +197,8 @@
             <span class="hidden sm:inline">設定</span>
           </button>
 
-          <!-- 新增報告按鈕（唯讀隱藏） -->
-          <button onclick="openAnnouncementModal()" class="readonly-hide inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 shadow-sm transition">
+          <!-- 新增報告按鈕 -->
+          <button onclick="openAnnouncementModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 shadow-sm transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
             </svg>
@@ -235,11 +218,11 @@
       <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-2.5">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-slate-800"></span>
+            <span class="w-2 h-2 rounded-full bg-slate-800 shrink-0"></span>
             <h2 class="text-sm font-bold text-slate-800 tracking-wide">本週值週與宣導重點</h2>
-            <span id="termWeekBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80"></span>
+            <span id="weekTermBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200"></span>
           </div>
-          <button onclick="openWeekMetaModal()" class="readonly-hide shrink-0 text-xs font-medium text-slate-500 hover:text-slate-900 inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-slate-100 transition">
+          <button onclick="openWeekMetaModal()" class="shrink-0 text-xs font-medium text-slate-500 hover:text-slate-900 inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-slate-100 transition">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
             編輯
           </button>
@@ -288,7 +271,7 @@
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
             放大檢視
           </button>
-          <button onclick="openWorkshopModal()" class="readonly-hide text-xs font-medium text-sky-700 hover:text-sky-900 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-sky-100/70 transition">
+          <button onclick="openWorkshopModal()" class="text-xs font-medium text-sky-700 hover:text-sky-900 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-sky-100/70 transition">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
             編輯本週研習
           </button>
@@ -306,19 +289,13 @@
         <!-- 動態渲染 全部 + 8 處室按鈕 -->
       </div>
 
-      <!-- 次要篩選：搜尋、搜全年度開關、對象、等級、檢視模式 -->
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100">
+      <!-- 次要篩選：對象、搜尋、檢視模式 -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100">
         <div class="flex flex-wrap items-center gap-2">
           <div class="relative flex-1 sm:flex-initial">
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input id="searchInput" type="text" oninput="renderBoard()" placeholder="搜尋標題、內容、承辦組別..." class="w-full sm:w-60 pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-400 transition" />
+            <input id="searchInput" type="text" oninput="renderBoard()" placeholder="搜尋標題、內容、承辦組別..." class="w-full sm:w-64 pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-400 transition" />
           </div>
-
-          <!-- 跨週「全年度歷史搜尋」切換鈕 -->
-          <button id="btnSearchAllWeeks" type="button" onclick="toggleSearchAllWeeks()" title="開啟後可跨越所有週次搜尋歷史報告與舊表單連結" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <span>搜全年度</span>
-          </button>
 
           <select id="audienceFilter" onchange="renderBoard()" class="text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:bg-white focus:border-slate-400">
             <option value="ALL">對象：全部</option>
@@ -337,7 +314,7 @@
         </div>
 
         <!-- 檢視切換 + 統計 -->
-        <div class="flex items-center justify-between lg:justify-end gap-3">
+        <div class="flex items-center justify-between sm:justify-end gap-3">
           <span class="hidden xl:inline-flex items-center gap-1 text-xs text-slate-400">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/></svg>
             點擊任意事項卡片可放大顯示
@@ -355,19 +332,6 @@
           </div>
         </div>
       </div>
-
-      <!-- 跨週歷史搜尋模式提示橫幅 -->
-      <div id="globalSearchBanner" class="hidden rounded-xl bg-indigo-50/90 border border-indigo-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-indigo-900">
-        <div class="flex items-center gap-2">
-          <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-indigo-600 text-white shrink-0">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-          </span>
-          <span>目前為<strong>全年度跨週歷史搜尋模式</strong>（涵蓋所有已留存週次，點擊卡片上的週次標籤可跳回該週）</span>
-        </div>
-        <button type="button" onclick="toggleSearchAllWeeks(false)" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
-          返回單週檢視
-        </button>
-      </div>
     </section>
 
     <!-- 3. 核心公告展示區 -->
@@ -379,7 +343,7 @@
   <!-- 頁尾 -->
   <footer class="no-print border-t border-slate-200/80 bg-white mt-8 py-4">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-      <p>教師晨會報告告示板 · 全年度週次（日～六）＋進階效率版（支援 GitHub Pages + Google 試算表即時同步）</p>
+      <p>教師晨會報告告示板 · 全年度週次＋點擊放大檢視版（支援 GitHub Pages + Google 試算表即時同步）</p>
       <p id="lastSyncText">尚未進行雲端同步</p>
     </div>
   </footer>
@@ -395,7 +359,7 @@
       <!-- 頂部處室識別與字體縮放控制列 -->
       <div id="spotlightHeader" class="px-5 sm:px-7 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
         <div id="spotlightBadges" class="flex flex-wrap items-center gap-2">
-          <!-- 動態渲染 -->
+          <!-- 動態渲染處室、急迫度、對象、組別、期限 -->
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
@@ -432,13 +396,9 @@
           </button>
         </div>
 
-        <!-- 右側：沿用至下週、快速編輯與關閉 -->
+        <!-- 右側：快速編輯與關閉 -->
         <div class="flex items-center gap-2 ml-auto">
-          <button id="btnSpotlightCarryOver" type="button" onclick="carryOverFromSpotlight()" class="readonly-hide px-3.5 py-2 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-50 text-xs sm:text-sm font-semibold text-indigo-700 inline-flex items-center gap-1.5 transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 9l3 3m0 0l-3 3m3-3H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            沿用至下週
-          </button>
-          <button id="btnSpotlightEdit" type="button" onclick="editFromSpotlight()" class="readonly-hide px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-400 text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5 transition">
+          <button id="btnSpotlightEdit" type="button" onclick="editFromSpotlight()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-400 text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-1.5 transition">
             <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
             快速編輯
           </button>
@@ -518,7 +478,6 @@
 
       <form id="announcementForm" onsubmit="handleAnnouncementSubmit(event)" class="p-6 overflow-y-auto space-y-4">
         <input type="hidden" id="formId" />
-        <input type="hidden" id="formWeekKey" />
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -604,16 +563,16 @@
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
         <div>
           <h3 class="text-base font-bold text-slate-900">編輯本週值週與宣導主題</h3>
-          <p id="weekMetaModalRange" class="text-xs text-slate-500 mt-0.5"></p>
+          <p id="weekMetaModalSubtitle" class="text-xs text-slate-400 mt-0.5"></p>
         </div>
         <button onclick="closeModal('weekMetaModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
-      <form onsubmit="handleWeekMetaSubmit(event)" class="p-6 space-y-3.5">
+      <form onsubmit="handleWeekMetaSubmit(event)" class="p-6 space-y-4">
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">學期週次備註（選填）</label>
-          <input id="metaTermWeekLabel" type="text" placeholder="例如：115上 第13週（無需標註可留空）" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-500" />
+          <input id="metaTermWeekLabel" type="text" placeholder="例如：115上 第13週（留空則不顯示）" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-500" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">本週總導護</label>
@@ -755,22 +714,8 @@
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">學校名稱</label>
             <input id="cfgSchoolName" type="text" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-500" />
-            <p class="text-xs text-slate-400 mt-1">週次已改為全年度自動定位（星期日～星期六），免手動調整預設週次；若有需要標註學期週次，可於「本週值週」中選填。</p>
+            <p class="text-xs text-slate-400 mt-1">週次已改為全年度日曆（星期日～星期六），開啟即自動定位當週；如需標註「115上 第13週」可於本週值週卡片選填。</p>
           </div>
-        </div>
-
-        <div class="space-y-3 pt-4 border-t border-slate-100">
-          <div class="flex items-center justify-between">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">分享給老師 / 嵌入學校官網（唯讀檢視網址）</h4>
-            <span class="text-[11px] text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full font-medium">防誤刪純淨版</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <input id="cfgReadonlyUrl" type="text" readonly class="flex-1 px-3 py-2 text-xs font-mono bg-slate-100 border border-slate-200 rounded-lg text-slate-600 focus:outline-none" />
-            <button type="button" onclick="copyReadonlyShareUrl()" class="shrink-0 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">複製唯讀網址</button>
-          </div>
-          <p class="text-xs text-slate-500 leading-relaxed">
-            透過後方加上 <code class="bg-slate-100 px-1 rounded">?view=readonly</code> 的網址開啟看板，系統將自動隱藏「新增、編輯、刪除、沿用與設定」按鈕，適合公開張貼於學校首頁或教師群組。
-          </p>
         </div>
 
         <div class="space-y-3 pt-4 border-t border-slate-100">
@@ -782,7 +727,7 @@
             <label class="block text-xs font-semibold text-slate-600 mb-1">GAS 網頁應用程式網址 (Web App URL)</label>
             <input id="cfgGasUrl" type="url" placeholder="https://script.google.com/macros/s/xxxxx/exec" class="w-full px-3 py-2 text-sm font-mono bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-500" />
             <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
-              貼上 GAS 部署後的 <code class="bg-slate-100 px-1 rounded">/exec</code> 網址即可啟用多人即時同步。留空則使用本機展示模式。<br />
+              貼上新版 GAS 部署後的 <code class="bg-slate-100 px-1 rounded">/exec</code> 網址即可啟用多人即時同步。留空則使用本機展示模式。<br />
               💡 <strong>正式上線建議：</strong>將網址直接寫入程式碼頂端的 <code class="bg-slate-100 px-1 rounded">DEFAULT_GAS_URL</code>，全校老師開啟 GitHub 網址即自動連線！
             </p>
           </div>
@@ -865,87 +810,78 @@
       PIN: 'school_assembly_pin_v1'
     };
 
-    // ==================== 全年度週次（星期日～星期六）核心日期引擎 ====================
-    function toLocalDateStr(date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+    // ==================== 全年度週次（星期日～星期六）日期工具 ====================
+    function pad2(n) {
+      return String(n).padStart(2, '0');
     }
 
-    function parseLocalDate(dateStr) {
-      if (!dateStr || typeof dateStr !== 'string') return null;
-      const parts = dateStr.trim().split('-').map(Number);
-      if (parts.length !== 3 || parts.some(isNaN)) return null;
-      return new Date(parts[0], parts[1] - 1, parts[2]);
+    function parseYmd(ymd) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || '').trim());
+      if (!m) return null;
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     }
 
-    function addDaysToDate(date, days) {
-      return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+    function formatYmd(dt) {
+      return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
     }
 
-    function getSundayDate(date) {
-      const clean = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-      return addDaysToDate(clean, -clean.getDay());
+    function addDaysToDate(dt, days) {
+      return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + days);
     }
 
-    function getSundayKey(date) {
-      return toLocalDateStr(getSundayDate(date));
+    function getSundayOfDate(dt) {
+      return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - dt.getDay());
     }
 
-    function getWednesdayDateStr(weekKey) {
-      const sun = parseLocalDate(weekKey);
-      if (!sun) return '';
-      return toLocalDateStr(addDaysToDate(sun, 3));
+    function getCurrentSundayKey() {
+      return formatYmd(getSundayOfDate(new Date()));
     }
 
-    function getNextWeekKey(weekKey) {
-      const sun = parseLocalDate(weekKey);
-      if (!sun) return TODAY_WEEK_KEY;
-      return toLocalDateStr(addDaysToDate(sun, 7));
-    }
-
-    function formatShortMD(date) {
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${m}/${d}`;
-    }
-
-    function formatWeekRangeText(weekKey, includeYear = false) {
-      const sun = parseLocalDate(weekKey);
-      if (!sun) return String(weekKey || '');
+    function getWeekRangeInfo(sundayKey) {
+      const sun = parseYmd(sundayKey) || getSundayOfDate(new Date());
       const sat = addDaysToDate(sun, 6);
-      const range = `${formatShortMD(sun)}(日) ～ ${formatShortMD(sat)}(六)`;
-      if (!includeYear) return range;
-      if (sun.getFullYear() !== sat.getFullYear()) {
-        return `${sun.getFullYear()}/${formatShortMD(sun)}(日) ～ ${sat.getFullYear()}/${formatShortMD(sat)}(六)`;
-      }
-      return `${sun.getFullYear()}年 ${range}`;
+      const wed = addDaysToDate(sun, 3);
+      const sunY = sun.getFullYear();
+      const satY = sat.getFullYear();
+      const sunMd = `${pad2(sun.getMonth() + 1)}/${pad2(sun.getDate())}`;
+      const satMd = `${pad2(sat.getMonth() + 1)}/${pad2(sat.getDate())}`;
+
+      return {
+        key: formatYmd(sun),
+        year: sunY,
+        sun,
+        sat,
+        wed,
+        wedYmd: formatYmd(wed),
+        shortRange: `${sunMd}(日) ～ ${satMd}(六)`,
+        fullRange: `${sunY}/${sunMd}(日) ～ ${satY !== sunY ? satY + '/' : ''}${satMd}(六)`
+      };
     }
 
-    function getWeeksForYear(year) {
-      const y = Number(year);
-      const jan1 = new Date(y, 0, 1);
-      let curSun = getSundayDate(jan1);
-      const list = [];
+    // 取得指定西元年的所有週次（以該年內每一個星期日為起點，每週為 星期日 ～ 星期六）
+    function getWeeksInYear(year) {
+      const weeks = [];
+      const jan1 = new Date(year, 0, 1);
+      const firstSunOffset = (7 - jan1.getDay()) % 7;
+      let cur = new Date(year, 0, 1 + firstSunOffset);
 
-      while (curSun.getFullYear() <= y) {
-        const sat = addDaysToDate(curSun, 6);
-        const key = toLocalDateStr(curSun);
-        list.push({
-          key,
-          sunday: curSun,
-          saturday: sat,
-          label: `${formatShortMD(curSun)}(日) ～ ${formatShortMD(sat)}(六)`
-        });
-        curSun = addDaysToDate(curSun, 7);
+      while (cur.getFullYear() === year) {
+        const key = formatYmd(cur);
+        weeks.push(getWeekRangeInfo(key));
+        cur = addDaysToDate(cur, 7);
       }
-      return list;
+      return weeks;
     }
 
-    const TODAY = new Date();
-    const TODAY_YEAR = TODAY.getFullYear();
-    const TODAY_WEEK_KEY = getSundayKey(TODAY);
+    function getSelectedWeekLabel(withTerm = true) {
+      const info = getWeekRangeInfo(state.selectedWeek);
+      const meta = state.weekMeta[state.selectedWeek] || {};
+      const term = (meta.termWeekLabel || '').trim();
+      if (withTerm && term) {
+        return `${info.fullRange}（${term}）`;
+      }
+      return info.fullRange;
+    }
 
     // 系統狀態
     let state = {
@@ -953,15 +889,12 @@
         schoolName: '○○國民中小學',
         requirePin: false
       },
-      weekMeta: {},
-      workshops: {},
-      announcements: [],
-      selectedYear: TODAY_YEAR,
-      selectedWeekKey: TODAY_WEEK_KEY,
+      weekMeta: {},       // { "2026-11-29": { chiefDuty, dutyTeachers, adminDuty, theme, termWeekLabel } }
+      workshops: {},      // { "2026-11-29": { status, topic, date, time, location, speaker, courseCode, target, linkUrl, notes } }
+      announcements: [],  // 公告陣列（week 為該週星期日 "YYYY-MM-DD"）
+      selectedWeek: getCurrentSundayKey(),
       selectedDept: 'ALL',
-      viewMode: 'grid',
-      searchAllWeeks: false,  // 跨週全年度歷史搜尋開關
-      isReadonly: false,      // 唯讀檢視模式 (?view=readonly)
+      viewMode: 'grid',   // 'grid' | 'list'
       gasUrl: '',
       savedPin: '',
       isSyncing: false,
@@ -971,10 +904,10 @@
     // 聚焦放大視窗狀態
     let spotlightState = {
       open: false,
-      type: 'announcement',
+      type: 'announcement', // 'announcement' | 'workshop'
       items: [],
       index: 0,
-      fontLevel: 1
+      fontLevel: 1          // 預設「標準」
     };
 
     // 簡報模式狀態
@@ -994,11 +927,11 @@
     // 自訂確認對話框狀態
     let confirmDialogResolver = null;
 
-    // ==================== 初始範例資料（自動對應本週日期） ====================
+    // ==================== 初始範例資料（自動對應當週，本機展示用） ====================
     function createDemoData() {
-      const sun = parseLocalDate(TODAY_WEEK_KEY);
-      const dayOfWeek = (offset) => toLocalDateStr(addDaysToDate(sun, offset));
-      const wk = TODAY_WEEK_KEY;
+      const thisWeek = getCurrentSundayKey();
+      const wkInfo = getWeekRangeInfo(thisWeek);
+      const dayOfWeek = (offset) => formatYmd(addDaysToDate(wkInfo.sun, offset));
 
       return {
         config: {
@@ -1006,21 +939,21 @@
           requirePin: false
         },
         weekMeta: {
-          [wk]: {
-            week: wk,
-            termWeekLabel: '115上 第13週',
+          [thisWeek]: {
+            week: thisWeek,
             chiefDuty: '陳怡君 老師',
             dutyTeachers: '林建宏、張雅婷、王志明',
             adminDuty: '學務處 黃主任',
-            theme: '友善校園反霸凌 · 準時出勤與校園安全'
+            theme: '友善校園反霸凌 · 準時出勤與校園安全',
+            termWeekLabel: '115上 第13週'
           }
         },
         workshops: {
-          [wk]: {
-            week: wk,
+          [thisWeek]: {
+            week: thisWeek,
             status: 'scheduled',
             topic: '生成式 AI 融入國中小教學設計與差異化評量實務工作坊',
-            date: dayOfWeek(3),
+            date: wkInfo.wedYmd,
             time: '13:30 – 16:00',
             location: '三樓視聽教室',
             speaker: '國立高雄師範大學 林志明 教授',
@@ -1033,7 +966,7 @@
         announcements: [
           {
             id: 'demo-1',
-            week: wk,
+            week: thisWeek,
             dept: 'principal',
             section: '校長室 #101',
             priority: 'important',
@@ -1048,7 +981,7 @@
           },
           {
             id: 'demo-2',
-            week: wk,
+            week: thisWeek,
             dept: 'academic',
             section: '教學組 #112',
             priority: 'urgent',
@@ -1063,7 +996,7 @@
           },
           {
             id: 'demo-3',
-            week: wk,
+            week: thisWeek,
             dept: 'academic',
             section: '資訊組 #115',
             priority: 'normal',
@@ -1078,7 +1011,7 @@
           },
           {
             id: 'demo-4',
-            week: wk,
+            week: thisWeek,
             dept: 'student',
             section: '生教組 #121',
             priority: 'important',
@@ -1093,7 +1026,7 @@
           },
           {
             id: 'demo-5',
-            week: wk,
+            week: thisWeek,
             dept: 'general',
             section: '事務組 #131',
             priority: 'normal',
@@ -1108,7 +1041,7 @@
           },
           {
             id: 'demo-6',
-            week: wk,
+            week: thisWeek,
             dept: 'counseling',
             section: '特教組 #142',
             priority: 'important',
@@ -1123,7 +1056,7 @@
           },
           {
             id: 'demo-7',
-            week: wk,
+            week: thisWeek,
             dept: 'hr',
             section: '人事 #151',
             priority: 'normal',
@@ -1138,14 +1071,14 @@
           },
           {
             id: 'demo-8',
-            week: wk,
+            week: thisWeek,
             dept: 'accounting',
             section: '會計 #161',
             priority: 'urgent',
             audience: '行政人員',
             title: '年度資本門與補助計畫經費核銷結報提醒',
             content: '各處室年度專案補助款請於月底前完成請購與驗收核銷，避免影響執行率。\n黏貼憑證請確認發票日期、買受人統編及經手人簽章無誤。',
-            deadline: dayOfWeek(6),
+            deadline: dayOfWeek(8),
             linkUrl: '',
             linkLabel: '',
             pinned: false,
@@ -1153,14 +1086,14 @@
           },
           {
             id: 'demo-9',
-            week: wk,
+            week: thisWeek,
             dept: 'kindergarten',
             section: '附幼 #171',
             priority: 'normal',
             audience: '附幼教師',
             title: '附幼下週戶外教學行前安全會議與親子共讀日',
             content: '週二下午 16:10 召開戶外教學隨行人員分工會議，請幼教老師與教保員準時出席。\n本週五上午開放家長入園參與親子共讀活動，請協助維護東側廊道動線。',
-            deadline: dayOfWeek(5),
+            deadline: dayOfWeek(4),
             linkUrl: '',
             linkLabel: '',
             pinned: false,
@@ -1172,18 +1105,7 @@
 
     // ==================== 初始化 ====================
     function init() {
-      // 1. 偵測唯讀檢視網址參數 (?view=readonly 或 ?readonly=1)
-      const params = new URLSearchParams(window.location.search);
-      const viewParam = (params.get('view') || params.get('mode') || '').toLowerCase();
-      const roParam = (params.get('readonly') || '').toLowerCase();
-      state.isReadonly = (viewParam === 'readonly' || roParam === '1' || roParam === 'true');
-
-      if (state.isReadonly) {
-        document.body.classList.add('readonly-mode');
-        document.getElementById('readonlyBadge').classList.remove('hidden');
-      }
-
-      // 2. 填充處室下拉
+      // 1. 填充處室下拉
       const deptSelect = document.getElementById('formDept');
       DEPARTMENTS.forEach(d => {
         const opt = document.createElement('option');
@@ -1192,36 +1114,34 @@
         deptSelect.appendChild(opt);
       });
 
-      // 3. 顯示今日日期
+      // 2. 顯示今日日期
+      const now = new Date();
       const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
       document.getElementById('headerDateInfo').textContent =
-        `今日：${TODAY.getFullYear()} 年 ${TODAY.getMonth() + 1} 月 ${TODAY.getDate()} 日 ${weekdays[TODAY.getDay()]}`;
+        `今日：${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 ${weekdays[now.getDay()]}`;
 
-      // 4. 讀取 GAS URL（優先順序：網址參數 ?gas= > 使用者設定 > DEFAULT_GAS_URL）
+      // 3. 讀取 GAS URL（優先順序：網址參數 ?gas= > 使用者設定 > DEFAULT_GAS_URL）
+      const params = new URLSearchParams(window.location.search);
       const urlGas = params.get('gas');
       const storedGas = localStorage.getItem(STORAGE_KEYS.GAS_URL);
       state.gasUrl = (urlGas || storedGas || DEFAULT_GAS_URL || '').trim();
       state.savedPin = localStorage.getItem(STORAGE_KEYS.PIN) || '';
 
-      // 5. 載入本機快取或範例資料，並自動定位到「本週」
+      // 4. 載入本機快取或範例資料，並自動定位至本週（星期日～星期六）
       loadLocalData();
-      state.selectedYear = TODAY_YEAR;
-      state.selectedWeekKey = TODAY_WEEK_KEY;
+      state.selectedWeek = getCurrentSundayKey();
 
-      // 6. 建置年份與全年度每週選單並初次渲染
-      populateYearSelector();
-      populateWeekSelector(state.selectedYear, state.selectedWeekKey);
-      updateSearchAllWeeksUI();
+      // 5. 初次渲染
       updateHeaderUI();
       setViewMode('grid', false);
       renderAll();
 
-      // 7. 若已設定 GAS 網址，自動同步雲端最新資料
+      // 6. 若已設定 GAS 網址，自動同步雲端最新資料
       if (state.gasUrl) {
         syncFromCloud(false);
       }
 
-      // 8. 鍵盤快捷鍵（簡報模式 & 聚焦放大模式）
+      // 7. 鍵盤快捷鍵（簡報模式 & 聚焦放大模式）
       document.addEventListener('keydown', (e) => {
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
         if (tag === 'input' || tag === 'textarea' || tag === 'select') {
@@ -1269,139 +1189,13 @@
         }
       });
 
-      // 9. 點擊外部自動關閉匯出下拉選單
+      // 8. 點擊外部自動關閉匯出下拉選單
       document.addEventListener('click', (e) => {
         const wrapper = document.getElementById('exportMenuWrapper');
         if (wrapper && !wrapper.contains(e.target)) {
           closeExportMenu();
         }
       });
-    }
-
-    function populateYearSelector() {
-      const sel = document.getElementById('yearSelector');
-      const minYear = Math.min(TODAY_YEAR - 3, state.selectedYear - 1);
-      const maxYear = Math.max(TODAY_YEAR + 2, state.selectedYear + 1);
-      sel.innerHTML = '';
-      for (let y = minYear; y <= maxYear; y++) {
-        const opt = document.createElement('option');
-        opt.value = String(y);
-        opt.textContent = `${y}年`;
-        sel.appendChild(opt);
-      }
-      sel.value = String(state.selectedYear);
-    }
-
-    function populateWeekSelector(year, targetWeekKey) {
-      const sel = document.getElementById('weekSelector');
-      const weeks = getWeeksForYear(year);
-      sel.innerHTML = '';
-
-      weeks.forEach(w => {
-        const opt = document.createElement('option');
-        opt.value = w.key;
-        const isCurrent = w.key === TODAY_WEEK_KEY;
-        opt.textContent = isCurrent ? `${w.label}（本週）` : w.label;
-        sel.appendChild(opt);
-      });
-
-      const found = weeks.some(w => w.key === targetWeekKey);
-      if (found) {
-        sel.value = targetWeekKey;
-      } else if (weeks.length > 0) {
-        sel.value = weeks[0].key;
-        state.selectedWeekKey = weeks[0].key;
-      }
-    }
-
-    function selectYear(yearVal) {
-      const y = Number(yearVal) || TODAY_YEAR;
-      state.selectedYear = y;
-      const weeks = getWeeksForYear(y);
-      const nextKey = (y === TODAY_YEAR && weeks.some(w => w.key === TODAY_WEEK_KEY))
-        ? TODAY_WEEK_KEY
-        : weeks[0].key;
-      state.selectedWeekKey = nextKey;
-
-      populateYearSelector();
-      populateWeekSelector(state.selectedYear, state.selectedWeekKey);
-      updateHeaderUI();
-      renderAll();
-    }
-
-    function selectWeekKey(weekKey) {
-      if (!parseLocalDate(weekKey)) return;
-      state.selectedWeekKey = weekKey;
-      updateHeaderUI();
-      renderAll();
-    }
-
-    function jumpToWeekFromSearch(weekKey) {
-      const sun = parseLocalDate(weekKey);
-      if (!sun) return;
-      state.searchAllWeeks = false;
-      updateSearchAllWeeksUI();
-      state.selectedYear = sun.getFullYear();
-      const weeks = getWeeksForYear(state.selectedYear);
-      if (!weeks.some(w => w.key === weekKey)) {
-        state.selectedYear = addDaysToDate(sun, 6).getFullYear();
-      }
-      state.selectedWeekKey = weekKey;
-      populateYearSelector();
-      populateWeekSelector(state.selectedYear, state.selectedWeekKey);
-      updateHeaderUI();
-      renderAll();
-      showToast(`已切換至 ${formatWeekRangeText(weekKey, true)}`, 'info');
-    }
-
-    function changeWeek(delta) {
-      const curSun = parseLocalDate(state.selectedWeekKey);
-      if (!curSun) return;
-      const nextSun = addDaysToDate(curSun, delta * 7);
-      const nextKey = toLocalDateStr(nextSun);
-
-      const curYearWeeks = getWeeksForYear(state.selectedYear);
-      if (!curYearWeeks.some(w => w.key === nextKey)) {
-        const nextSat = addDaysToDate(nextSun, 6);
-        state.selectedYear = delta > 0 ? nextSat.getFullYear() : nextSun.getFullYear();
-        populateYearSelector();
-      }
-
-      state.selectedWeekKey = nextKey;
-      populateWeekSelector(state.selectedYear, state.selectedWeekKey);
-      updateHeaderUI();
-      renderAll();
-    }
-
-    function goToCurrentWeek() {
-      state.selectedYear = TODAY_YEAR;
-      state.selectedWeekKey = TODAY_WEEK_KEY;
-      populateYearSelector();
-      populateWeekSelector(state.selectedYear, state.selectedWeekKey);
-      updateHeaderUI();
-      renderAll();
-    }
-
-    function toggleSearchAllWeeks(forceVal = null) {
-      state.searchAllWeeks = (forceVal !== null) ? Boolean(forceVal) : !state.searchAllWeeks;
-      updateSearchAllWeeksUI();
-      renderDeptFilterBar();
-      renderBoard();
-      if (state.searchAllWeeks) {
-        document.getElementById('searchInput').focus();
-      }
-    }
-
-    function updateSearchAllWeeksUI() {
-      const btn = document.getElementById('btnSearchAllWeeks');
-      const banner = document.getElementById('globalSearchBanner');
-      if (state.searchAllWeeks) {
-        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border bg-indigo-600 text-white border-indigo-600 shadow-sm hover:bg-indigo-700 transition';
-        banner.classList.remove('hidden');
-      } else {
-        btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border bg-white text-slate-600 border-slate-200 hover:bg-slate-50 transition';
-        banner.classList.add('hidden');
-      }
     }
 
     function loadLocalData() {
@@ -1435,6 +1229,88 @@
       }));
     }
 
+    // ==================== 全年度週次下拉選單控制 ====================
+    function renderYearAndWeekSelectors() {
+      const selectedInfo = getWeekRangeInfo(state.selectedWeek);
+      const currentSundayKey = getCurrentSundayKey();
+      const todayYear = new Date().getFullYear();
+      const selectedYear = selectedInfo.year;
+
+      // 1. 年度下拉選單（西元年：預設今年前後，並確保涵蓋所選年份）
+      const minYear = Math.min(todayYear - 2, selectedYear);
+      const maxYear = Math.max(todayYear + 3, selectedYear);
+      const yearSelect = document.getElementById('yearSelector');
+      yearSelect.innerHTML = '';
+      for (let y = minYear; y <= maxYear; y++) {
+        const opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = `${y}年`;
+        yearSelect.appendChild(opt);
+      }
+      yearSelect.value = String(selectedYear);
+
+      // 2. 該年度所有週次（星期日 ～ 星期六）
+      const weeks = getWeeksInYear(selectedYear);
+      const weekSelect = document.getElementById('weekSelector');
+      weekSelect.innerHTML = '';
+      weeks.forEach(wk => {
+        const opt = document.createElement('option');
+        opt.value = wk.key;
+        const isCurrent = wk.key === currentSundayKey;
+        opt.textContent = isCurrent ? `${wk.shortRange}（本週）` : wk.shortRange;
+        weekSelect.appendChild(opt);
+      });
+      weekSelect.value = selectedInfo.key;
+
+      // 3. 「本週」快速鍵狀態
+      const btnThisWeek = document.getElementById('btnGoThisWeek');
+      const isThisWeek = selectedInfo.key === currentSundayKey;
+      if (isThisWeek) {
+        btnThisWeek.disabled = true;
+        btnThisWeek.className = 'ml-0.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-400 border border-slate-200/80 cursor-default';
+      } else {
+        btnThisWeek.disabled = false;
+        btnThisWeek.className = 'ml-0.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm cursor-pointer transition';
+      }
+    }
+
+    function selectYear(yearVal) {
+      const y = Number(yearVal);
+      if (!y) return;
+      const currentKey = getCurrentSundayKey();
+      const currentInfo = getWeekRangeInfo(currentKey);
+      if (y === currentInfo.year) {
+        state.selectedWeek = currentKey;
+      } else {
+        const weeks = getWeeksInYear(y);
+        if (weeks.length > 0) state.selectedWeek = weeks[0].key;
+      }
+      updateHeaderUI();
+      renderAll();
+    }
+
+    function selectWeek(sundayKey) {
+      const dt = parseYmd(sundayKey);
+      if (!dt) return;
+      state.selectedWeek = formatYmd(getSundayOfDate(dt));
+      updateHeaderUI();
+      renderAll();
+    }
+
+    function changeWeek(deltaWeeks) {
+      const curSun = parseYmd(state.selectedWeek) || getSundayOfDate(new Date());
+      const nextSun = addDaysToDate(curSun, deltaWeeks * 7);
+      state.selectedWeek = formatYmd(nextSun);
+      updateHeaderUI();
+      renderAll();
+    }
+
+    function goToThisWeek() {
+      state.selectedWeek = getCurrentSundayKey();
+      updateHeaderUI();
+      renderAll();
+    }
+
     // ==================== GAS 雲端同步引擎 ====================
     async function syncFromCloud(showSuccessToast = true) {
       if (!state.gasUrl) {
@@ -1465,10 +1341,7 @@
           state.workshops = json.workshops;
         }
         if (Array.isArray(json.announcements)) {
-          state.announcements = json.announcements.map(a => ({
-            ...a,
-            week: String(a.week || '')
-          }));
+          state.announcements = json.announcements;
         }
 
         state.lastSync = new Date();
@@ -1537,30 +1410,11 @@
     }
 
     // ==================== 畫面渲染 ====================
-    function getCurrentTermWeekLabel(weekKey = state.selectedWeekKey) {
-      const meta = state.weekMeta[weekKey];
-      return (meta && meta.termWeekLabel) ? String(meta.termWeekLabel).trim() : '';
-    }
-
     function updateHeaderUI() {
-      const fullRange = formatWeekRangeText(state.selectedWeekKey, true);
-      const termTag = getCurrentTermWeekLabel();
+      const info = getWeekRangeInfo(state.selectedWeek);
       document.getElementById('headerSchoolTitle').textContent = `${state.config.schoolName} 教師晨會報告看板`;
-      document.title = `${state.config.schoolName} — ${fullRange}${termTag ? ' (' + termTag + ')' : ''} 教師晨會`;
-
-      document.getElementById('yearSelector').value = String(state.selectedYear);
-      document.getElementById('weekSelector').value = state.selectedWeekKey;
-
-      const isTodayWeek = state.selectedWeekKey === TODAY_WEEK_KEY;
-      const btnToday = document.getElementById('btnGoToday');
-      if (isTodayWeek) {
-        btnToday.disabled = true;
-        btnToday.className = 'ml-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-400 bg-transparent cursor-default';
-      } else {
-        btnToday.disabled = false;
-        btnToday.className = 'ml-1 px-2 py-1 rounded-md text-xs font-semibold text-indigo-700 bg-white border border-indigo-200 hover:bg-indigo-50 shadow-sm cursor-pointer transition';
-      }
-
+      document.title = `${state.config.schoolName} — ${info.fullRange} 教師晨會報告看板`;
+      renderYearAndWeekSelectors();
       updateSyncBadge();
     }
 
@@ -1572,45 +1426,36 @@
       renderBoard();
     }
 
-    function sortAnnouncementList(list, sortByWeekDesc = false) {
-      const pOrder = { urgent: 0, important: 1, normal: 2 };
-      return [...list].sort((a, b) => {
-        if (sortByWeekDesc && String(a.week || '') !== String(b.week || '')) {
-          return String(b.week || '').localeCompare(String(a.week || ''));
-        }
-        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-        if ((pOrder[a.priority] ?? 2) !== (pOrder[b.priority] ?? 2)) {
-          return (pOrder[a.priority] ?? 2) - (pOrder[b.priority] ?? 2);
-        }
-        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
-      });
-    }
-
-    function getWeekAnnouncements(weekKey = state.selectedWeekKey) {
-      const filtered = state.announcements.filter(item => String(item.week) === String(weekKey));
-      return sortAnnouncementList(filtered, false);
-    }
-
-    function getBasePoolForBoard() {
-      return state.searchAllWeeks
-        ? sortAnnouncementList(state.announcements, true)
-        : getWeekAnnouncements();
+    function getWeekAnnouncements(weekKey = state.selectedWeek) {
+      const key = String(weekKey).trim();
+      return state.announcements
+        .filter(item => String(item.week || '').trim() === key)
+        .sort((a, b) => {
+          const pOrder = { urgent: 0, important: 1, normal: 2 };
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          if ((pOrder[a.priority] ?? 2) !== (pOrder[b.priority] ?? 2)) {
+            return (pOrder[a.priority] ?? 2) - (pOrder[b.priority] ?? 2);
+          }
+          return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+        });
     }
 
     function renderWeekMeta() {
-      const meta = state.weekMeta[state.selectedWeekKey] || {
-        termWeekLabel: '',
+      const meta = state.weekMeta[state.selectedWeek] || {
         chiefDuty: '尚未設定',
         dutyTeachers: '尚未設定',
         adminDuty: '尚未設定',
-        theme: '尚未設定'
+        theme: '尚未設定',
+        termWeekLabel: ''
       };
 
-      const termBadge = document.getElementById('termWeekBadge');
-      if (meta.termWeekLabel && meta.termWeekLabel.trim()) {
-        termBadge.textContent = meta.termWeekLabel.trim();
+      const termBadge = document.getElementById('weekTermBadge');
+      const termText = (meta.termWeekLabel || '').trim();
+      if (termText) {
+        termBadge.textContent = termText;
         termBadge.classList.remove('hidden');
       } else {
+        termBadge.textContent = '';
         termBadge.classList.add('hidden');
       }
 
@@ -1666,7 +1511,7 @@
     }
 
     function renderDeptFilterBar() {
-      const pool = getBasePoolForBoard();
+      const weekItems = getWeekAnnouncements();
       const container = document.getElementById('deptFilterBar');
 
       const allActive = state.selectedDept === 'ALL';
@@ -1677,12 +1522,12 @@
             : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100'
         }">
           <span>全部處室</span>
-          <span class="px-1.5 py-0.5 rounded-full text-[11px] leading-none ${allActive ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'}">${pool.length}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[11px] leading-none ${allActive ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'}">${weekItems.length}</span>
         </button>
       `;
 
       DEPARTMENTS.forEach(d => {
-        const count = pool.filter(i => i.dept === d.id).length;
+        const count = weekItems.filter(i => i.dept === d.id).length;
         const isActive = state.selectedDept === d.id;
         html += `
           <button onclick="selectDept('${d.id}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 border ${
@@ -1712,7 +1557,8 @@
     }
 
     function renderWorkshop() {
-      const ws = state.workshops[state.selectedWeekKey];
+      const ws = state.workshops[state.selectedWeek];
+      const wkInfo = getWeekRangeInfo(state.selectedWeek);
       const badgeEl = document.getElementById('workshopStatusBadge');
       const bodyEl = document.getElementById('workshopCardBody');
       const zoomBtn = document.getElementById('btnZoomWorkshop');
@@ -1725,8 +1571,8 @@
         bodyEl.className = 'p-4 sm:p-5';
         bodyEl.innerHTML = `
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1">
-            <p class="text-sm text-slate-500">${escapeHtml(formatWeekRangeText(state.selectedWeekKey, true))} 尚未填報週三進修研習資訊。</p>
-            <button onclick="openWorkshopModal()" class="readonly-hide shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 hover:bg-sky-100 transition">
+            <p class="text-sm text-slate-500">${escapeHtml(wkInfo.fullRange)} 尚未填報週三（${wkInfo.wedYmd}）進修研習資訊。</p>
+            <button onclick="openWorkshopModal()" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 hover:bg-sky-100 transition">
               + 填寫本週週三研習
             </button>
           </div>
@@ -1820,12 +1666,12 @@
     }
 
     function openWorkshopModal() {
-      if (state.isReadonly) return;
-      const ws = state.workshops[state.selectedWeekKey] || {};
-      const defaultWed = getWednesdayDateStr(state.selectedWeekKey);
-      document.getElementById('workshopModalTitle').textContent = `編輯週三進修研習（${formatWeekRangeText(state.selectedWeekKey, true)}）`;
+      const ws = state.workshops[state.selectedWeek] || {};
+      const wkInfo = getWeekRangeInfo(state.selectedWeek);
+      document.getElementById('workshopModalTitle').textContent = `編輯 ${wkInfo.fullRange} 週三進修研習`;
       document.getElementById('wsStatus').value = ws.status || 'scheduled';
-      document.getElementById('wsDate').value = ws.date || defaultWed;
+      // 若尚未填過日期，自動帶入該週星期三日期
+      document.getElementById('wsDate').value = ws.date || wkInfo.wedYmd;
       document.getElementById('wsTime').value = ws.time || '13:30 – 16:00';
       document.getElementById('wsTopic').value = ws.topic || '';
       document.getElementById('wsLocation').value = ws.location || '';
@@ -1850,12 +1696,11 @@
 
     async function handleWorkshopSubmit(e) {
       e.preventDefault();
-      if (state.isReadonly) return;
       const btn = document.getElementById('btnSubmitWorkshop');
       const customPin = document.getElementById('wsAdminPin').value;
 
       const payload = {
-        week: state.selectedWeekKey,
+        week: state.selectedWeek,
         status: document.getElementById('wsStatus').value,
         date: document.getElementById('wsDate').value,
         time: document.getElementById('wsTime').value.trim(),
@@ -1875,7 +1720,7 @@
         if (state.gasUrl) {
           await postToGas('saveWorkshop', payload, customPin);
         }
-        state.workshops[state.selectedWeekKey] = payload;
+        state.workshops[state.selectedWeek] = payload;
         saveLocalData();
         renderWorkshop();
         closeModal('workshopModal');
@@ -1888,95 +1733,388 @@
       }
     }
 
-    function copyTextToClipboard(text, successMsg) {
-      // 優先使用相容性最高的 execCommand（避免 iFrame 預覽環境下 Clipboard API 被阻擋）
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.left = '-9999px';
-      textarea.style.top = '0';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.focus();
-      textarea.select();
-
-      let copied = false;
-      try {
-        copied = document.execCommand('copy');
-      } catch (err) {
-        copied = false;
-      }
-      document.body.removeChild(textarea);
-
-      if (copied) {
-        showToast(successMsg, 'success');
-        return;
-      }
-
-      // 備援方案：使用現代 Clipboard API
+    function copyCourseCode(code) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text)
-          .then(() => showToast(successMsg, 'success'))
-          .catch(() => showToast('無法自動複製，請手動選取複製', 'error'));
+        navigator.clipboard.writeText(code).then(() => {
+          showToast(`已複製研習代碼：${code}`, 'success');
+        }).catch(() => fallbackCopyText(code));
       } else {
-        showToast('無法自動複製，請手動選取複製', 'error');
+        fallbackCopyText(code);
       }
     }
 
-    function copyCourseCode(code) {
-// ... existing code ... -->
+    function fallbackCopyText(code) {
+      const textarea = document.createElement('textarea');
+      textarea.value = code;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`已複製研習代碼：${code}`, 'success');
+      } catch (err) {
+        showToast('無法自動複製，請手動記下代碼', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // ==================== 公告篩選與看板渲染 ====================
+    function getFilteredAnnouncements() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const audience = document.getElementById('audienceFilter').value;
+      const priority = document.getElementById('priorityFilter').value;
+
+      return getWeekAnnouncements().filter(item => {
+        if (state.selectedDept !== 'ALL' && item.dept !== state.selectedDept) return false;
+        if (audience !== 'ALL' && item.audience !== audience) return false;
+        if (priority === 'urgent' && item.priority !== 'urgent') return false;
+        if (priority === 'important' && item.priority === 'normal') return false;
+        if (q) {
+          const deptName = getDept(item.dept).name;
+          const haystack = `${item.title} ${item.content} ${item.section} ${deptName} ${item.audience}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderBoard() {
+      const items = getFilteredAnnouncements();
+      document.getElementById('totalVisibleCount').textContent = `顯示 ${items.length} 則報告`;
+      const container = document.getElementById('boardContainer');
+      const wkInfo = getWeekRangeInfo(state.selectedWeek);
+
       if (items.length === 0) {
-        const hasSearchKeyword = Boolean((document.getElementById('searchInput').value || '').trim());
         container.innerHTML = `
           <div class="bg-white rounded-2xl border border-dashed border-slate-300 py-16 px-6 text-center space-y-3">
             <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             </div>
             <div>
-              <p class="text-base font-bold text-slate-700">${
-                state.searchAllWeeks
-                  ? '全年度歷史資料中找不到符合條件的報告事項'
-                  : `${escapeHtml(formatWeekRangeText(state.selectedWeekKey, true))} 目前沒有符合條件的報告事項`
-              }</p>
-              <p class="text-sm text-slate-400 mt-1">${
-                state.searchAllWeeks
-                  ? '請嘗試縮短關鍵字或重設處室／對象篩選條件'
-                  : '您可以切換其他處室或週次，或開啟「搜全年度」查詢歷史報告'
-              }</p>
+              <p class="text-base font-bold text-slate-700">${escapeHtml(wkInfo.fullRange)} 目前沒有符合條件的報告事項</p>
+              <p class="text-sm text-slate-400 mt-1">您可以切換其他處室或週次，或點擊下方按鈕新增本週報告</p>
             </div>
-            <div class="flex flex-wrap items-center justify-center gap-2">
-              ${(!state.searchAllWeeks && hasSearchKeyword) ? `
-                <button onclick="toggleSearchAllWeeks(true)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition">
-                  改用「搜全年度」尋找此關鍵字
-                </button>
-              ` : ''}
-              ${!state.searchAllWeeks ? `
-                <button onclick="openAnnouncementModal()" class="readonly-hide inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 transition">
-                  + 新增本週報告
-                </button>
-              ` : ''}
-            </div>
+            <button onclick="openAnnouncementModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 transition">
+              + 新增本週報告
+            </button>
           </div>
         `;
         return;
       }
-// ... existing code ... -->
-    // ==================== 一鍵「複製 LINE 群組摘要」 ====================
-    function getReadonlyShareUrl() {
-      try {
-        if (!/^https?:\/\//i.test(window.location.href)) return '';
-        const u = new URL(window.location.href);
-        u.searchParams.set('view', 'readonly');
-        return u.toString();
-      } catch (e) {
-        return '';
+
+      if (state.viewMode === 'list') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm divide-y divide-slate-100 overflow-hidden">
+            ${items.map(item => renderListRow(item)).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      const targetDepts = state.selectedDept === 'ALL'
+        ? DEPARTMENTS.filter(d => items.some(i => i.dept === d.id))
+        : DEPARTMENTS.filter(d => d.id === state.selectedDept);
+
+      container.innerHTML = targetDepts.map(dept => {
+        const deptItems = items.filter(i => i.dept === dept.id);
+        return `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+              <div class="flex items-center gap-2.5">
+                <span class="w-1.5 h-6 rounded-full" style="background-color:${dept.accent}"></span>
+                <h3 class="text-base font-bold text-slate-900">${dept.name}</h3>
+                <span class="text-xs font-medium text-slate-400">${dept.hint}</span>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background-color:${dept.bgLight};color:${dept.textDark}">${deptItems.length} 則</span>
+              </div>
+              <button onclick="openAnnouncementModal(null, '${dept.id}')" class="text-xs font-medium text-slate-500 hover:text-slate-900 px-2.5 py-1 rounded-lg hover:bg-slate-200/60 transition">
+                + 新增${dept.name}報告
+              </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              ${deptItems.map(item => renderCard(item, dept)).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCard(item, dept) {
+      const priorityBadge = getPriorityBadge(item.priority);
+      const deadlineBadge = formatDeadlineBadge(item.deadline);
+      const safeUrl = sanitizeUrl(item.linkUrl);
+
+      return `
+        <article onclick="openSpotlightById('${escapeAttr(item.id)}')" title="點擊放大檢視此則報告" class="board-card group cursor-pointer bg-white rounded-2xl border border-slate-200/90 hover:border-slate-300 overflow-hidden flex flex-col justify-between" style="border-top: 3px solid ${dept.accent}">
+          <div class="p-4 sm:p-5 space-y-3">
+            <!-- 頂部標籤列 -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${priorityBadge}
+                ${item.pinned ? '<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">置頂</span>' : ''}
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600">#${escapeHtml(item.audience || '全體教師')}</span>
+              </div>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button onclick="event.stopPropagation(); openSpotlightById('${escapeAttr(item.id)}')" title="放大檢視" class="p-1.5 rounded-lg text-slate-400 group-hover:text-indigo-600 hover:bg-indigo-50 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                </button>
+                <button onclick="event.stopPropagation(); openAnnouncementModal('${escapeAttr(item.id)}')" title="編輯" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                </button>
+                <button onclick="event.stopPropagation(); deleteAnnouncement('${escapeAttr(item.id)}')" title="刪除" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- 標題 -->
+            <h4 class="text-base font-bold text-slate-900 group-hover:text-indigo-950 leading-snug transition">${escapeHtml(item.title)}</h4>
+
+            <!-- 條列內容 -->
+            <div class="text-sm text-slate-600 leading-relaxed space-y-1.5">
+              ${formatContentLines(item.content)}
+            </div>
+          </div>
+
+          <!-- 底部資訊與附件/QR Code -->
+          <div class="px-4 sm:px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              ${item.section ? `<span class="font-medium text-slate-600">${escapeHtml(item.section)}</span>` : ''}
+              ${deadlineBadge}
+            </div>
+
+            ${safeUrl ? `
+              <div class="flex items-center gap-1.5">
+                <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-slate-400 hover:text-slate-900 transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                  <span>${escapeHtml(item.linkLabel || '相關連結')}</span>
+                </a>
+                <button onclick="event.stopPropagation(); openQrModal('${escapeAttr(item.title)}', '${escapeAttr(safeUrl)}')" title="顯示 QR Code 供掃描" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700 transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                  QR
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        </article>
+      `;
+    }
+
+    function renderListRow(item) {
+      const dept = getDept(item.dept);
+      const safeUrl = sanitizeUrl(item.linkUrl);
+      return `
+        <div onclick="openSpotlightById('${escapeAttr(item.id)}')" title="點擊放大檢視此則報告" class="group cursor-pointer p-4 hover:bg-slate-50/90 transition flex flex-col md:flex-row md:items-start justify-between gap-3">
+          <div class="space-y-1.5 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-md ${dept.badge}">${dept.name}</span>
+              ${item.section ? `<span class="text-xs font-medium text-slate-500">${escapeHtml(item.section)}</span>` : ''}
+              ${getPriorityBadge(item.priority)}
+              <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">#${escapeHtml(item.audience || '全體教師')}</span>
+              ${formatDeadlineBadge(item.deadline)}
+            </div>
+            <h4 class="text-base font-bold text-slate-900 group-hover:text-indigo-950 transition">${escapeHtml(item.title)}</h4>
+            <div class="text-sm text-slate-600 leading-relaxed space-y-1">${formatContentLines(item.content)}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${safeUrl ? `
+              <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">${escapeHtml(item.linkLabel || '開啟連結')}</a>
+              <button onclick="event.stopPropagation(); openQrModal('${escapeAttr(item.title)}', '${escapeAttr(safeUrl)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700">QR</button>
+            ` : ''}
+            <button onclick="event.stopPropagation(); openSpotlightById('${escapeAttr(item.id)}')" class="p-1.5 rounded-lg text-slate-400 group-hover:text-indigo-600 hover:bg-indigo-50 transition" title="放大檢視">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+            </button>
+            <button onclick="event.stopPropagation(); openAnnouncementModal('${escapeAttr(item.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60" title="編輯">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            </button>
+            <button onclick="event.stopPropagation(); deleteAnnouncement('${escapeAttr(item.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="刪除">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== 單則聚焦放大檢視 (Spotlight Modal) ====================
+    function openSpotlightById(id, fromUrgentBanner = false) {
+      let list = getFilteredAnnouncements();
+      let idx = list.findIndex(item => item.id === id);
+
+      if (idx === -1 || fromUrgentBanner) {
+        if (idx === -1) {
+          list = getWeekAnnouncements();
+          idx = list.findIndex(item => item.id === id);
+        }
+      }
+      if (idx === -1) return;
+
+      spotlightState.type = 'announcement';
+      spotlightState.items = list;
+      spotlightState.index = idx;
+      spotlightState.open = true;
+
+      document.getElementById('spotlightModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      renderSpotlight();
+    }
+
+    function openWorkshopSpotlight() {
+      const ws = state.workshops[state.selectedWeek];
+      if (!ws || (!ws.topic && ws.status !== 'none')) {
+        openWorkshopModal();
+        return;
+      }
+
+      spotlightState.type = 'workshop';
+      spotlightState.items = [];
+      spotlightState.index = 0;
+      spotlightState.open = true;
+
+      document.getElementById('spotlightModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      renderSpotlight();
+    }
+
+    function closeSpotlight() {
+      spotlightState.open = false;
+      document.getElementById('spotlightModal').classList.add('hidden');
+      if (!presState.open) {
+        document.body.style.overflow = '';
       }
     }
-// ... existing code ... -->
+
+    function stepSpotlight(delta) {
+      if (spotlightState.type !== 'announcement') return;
+      const next = spotlightState.index + delta;
+      if (next >= 0 && next < spotlightState.items.length) {
+        spotlightState.index = next;
+        renderSpotlight();
+      }
+    }
+
+    function adjustSpotlightFont(delta) {
+      const next = Math.max(0, Math.min(SPOTLIGHT_FONT_SCALES.length - 1, spotlightState.fontLevel + delta));
+      if (next !== spotlightState.fontLevel) {
+        spotlightState.fontLevel = next;
+        renderSpotlight();
+      }
+    }
+
+    function resetSpotlightFont() {
+      spotlightState.fontLevel = 1;
+      renderSpotlight();
+    }
+
+    function editFromSpotlight() {
+      if (spotlightState.type === 'workshop') {
+        closeSpotlight();
+        openWorkshopModal();
+      } else {
+        const item = spotlightState.items[spotlightState.index];
+        closeSpotlight();
+        if (item) openAnnouncementModal(item.id);
+      }
+    }
+
+    function renderSpotlight() {
+      const scale = SPOTLIGHT_FONT_SCALES[spotlightState.fontLevel] || SPOTLIGHT_FONT_SCALES[1];
+      const cardEl = document.getElementById('spotlightCard');
+      const badgesEl = document.getElementById('spotlightBadges');
+      const bodyEl = document.getElementById('spotlightBody');
+      const navGroup = document.getElementById('spotlightNavGroup');
+      const prevBtn = document.getElementById('btnSpotlightPrev');
+      const nextBtn = document.getElementById('btnSpotlightNext');
+      const counterEl = document.getElementById('spotlightCounter');
+      const editBtn = document.getElementById('btnSpotlightEdit');
+
+      document.getElementById('spotlightFontLabel').textContent = scale.label;
+      document.getElementById('btnFontDec').disabled = spotlightState.fontLevel <= 0;
+      document.getElementById('btnFontInc').disabled = spotlightState.fontLevel >= SPOTLIGHT_FONT_SCALES.length - 1;
+
+      if (spotlightState.type === 'workshop') {
+        const ws = state.workshops[state.selectedWeek] || {};
+        const statusMeta = getWorkshopStatusMeta(ws.status || 'scheduled');
+        const safeUrl = sanitizeUrl(ws.linkUrl);
+        const wkInfo = getWeekRangeInfo(state.selectedWeek);
+
+        cardEl.style.borderTop = '5px solid #0284C7';
+        badgesEl.innerHTML = `
+          <span class="px-3 py-1 rounded-xl text-sm font-bold text-white bg-sky-600 shadow-sm">週三進修研習專區</span>
+          <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${statusMeta.badgeCls}">${statusMeta.label}</span>
+          <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600">${escapeHtml(wkInfo.fullRange)}</span>
+        `;
+
+        navGroup.classList.add('hidden');
+        editBtn.innerHTML = `
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          編輯本週研習
+        `;
+
+        bodyEl.innerHTML = `
+          <div class="${safeUrl ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-start' : 'space-y-6'}">
+            <div class="${safeUrl ? 'lg:col-span-8' : ''} space-y-5">
+              <h2 class="${scale.title} font-bold text-slate-900 leading-snug">
+                ${escapeHtml(ws.topic || '本週週三下午無全校性研習（自主專業備課）')}
+              </h2>
+
+              ${ws.status !== 'none' ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-sky-50/70 border border-sky-100 rounded-2xl p-4 sm:p-5 ${scale.meta}">
+                  <div>
+                    <span class="text-xs font-semibold text-sky-700/80 block mb-0.5">研習日期與時間</span>
+                    <strong class="font-bold text-slate-900">${escapeHtml(ws.date || '—')} ${escapeHtml(ws.time || '')}</strong>
+                  </div>
+                  <div>
+                    <span class="text-xs font-semibold text-sky-700/80 block mb-0.5">研習地點</span>
+                    <strong class="font-bold text-slate-900">${escapeHtml(ws.location || '—')}</strong>
+                  </div>
+                  <div>
+                    <span class="text-xs font-semibold text-sky-700/80 block mb-0.5">講座講師</span>
+                    <strong class="font-bold text-slate-900">${escapeHtml(ws.speaker || '—')}</strong>
+                  </div>
+                  <div>
+                    <span class="text-xs font-semibold text-sky-700/80 block mb-0.5">參加對象 / 時數</span>
+                    <strong class="font-bold text-slate-900">${escapeHtml(ws.target || '—')}</strong>
+                  </div>
+                  ${ws.courseCode ? `
+                    <div class="sm:col-span-2 pt-2.5 border-t border-sky-200/70 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span class="text-xs font-semibold text-sky-700/80 block">全國教師在職進修網代碼</span>
+                        <span class="font-mono font-bold text-sky-900 text-xl tracking-wider">${escapeHtml(ws.courseCode)}</span>
+                      </div>
+                      <button type="button" onclick="copyCourseCode('${escapeAttr(ws.courseCode)}')" class="px-3.5 py-1.5 rounded-xl bg-white border border-sky-200 hover:bg-sky-100 text-sky-800 text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        複製研習代碼
+                      </button>
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              ${ws.notes ? `
+                <div class="${scale.body} text-slate-700 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 leading-relaxed">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">注意事項與備註</span>
+                  ${escapeHtml(ws.notes)}
+                </div>
+              ` : ''}
+            </div>
+
+            ${safeUrl ? renderSpotlightQrPanel('線上報名 / 簽到連結', safeUrl) : ''}
+          </div>
+        `;
+
+        if (safeUrl) mountSpotlightQr(safeUrl);
+        return;
+      }
+
+      const item = spotlightState.items[spotlightState.index];
+      if (!item) return;
+
+      const dept = getDept(item.dept);
+      const safeUrl = sanitizeUrl(item.linkUrl);
+
       cardEl.style.borderTop = `5px solid ${dept.accent}`;
       badgesEl.innerHTML = `
         <span class="px-3 py-1 rounded-xl text-sm font-bold text-white shadow-sm" style="background-color:${dept.accent}">${escapeHtml(dept.name)}</span>
-        ${state.searchAllWeeks ? `<button type="button" onclick="closeSpotlight(); jumpToWeekFromSearch('${escapeAttr(item.week)}')" title="點擊跳轉至此週次檢視" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition">${escapeHtml(formatWeekRangeText(item.week, true))} ↗</button>` : ''}
         ${item.section ? `<span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-semibold bg-white border border-slate-200 text-slate-700">${escapeHtml(item.section)}</span>` : ''}
         ${getPriorityBadge(item.priority, true)}
         ${item.pinned ? '<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">置頂焦點</span>' : ''}
@@ -1985,7 +2123,6 @@
       `;
 
       navGroup.classList.remove('hidden');
-      carryBtn.classList.remove('hidden');
       prevBtn.disabled = spotlightState.index <= 0;
       nextBtn.disabled = spotlightState.index >= spotlightState.items.length - 1;
       counterEl.textContent = `${spotlightState.index + 1} / ${spotlightState.items.length}`;
@@ -2059,7 +2196,7 @@
       const activeDepts = DEPARTMENTS.filter(d => weekItems.some(i => i.dept === d.id));
       const slides = activeDepts.length > 0 ? [...activeDepts] : [...DEPARTMENTS];
 
-      const ws = state.workshops[state.selectedWeekKey];
+      const ws = state.workshops[state.selectedWeek];
       if (ws && (ws.topic || ws.status === 'none')) {
         slides.push({
           id: '__workshop__',
@@ -2073,10 +2210,8 @@
       presState.currentIndex = 0;
       presState.open = true;
 
-      const fullRange = formatWeekRangeText(state.selectedWeekKey, true);
-      const termTag = getCurrentTermWeekLabel();
       document.getElementById('presTitle').textContent =
-        `${state.config.schoolName} · ${fullRange}${termTag ? '（' + termTag + '）' : ''} 教師晨會`;
+        `${state.config.schoolName} · ${getSelectedWeekLabel(true)} 教師晨會`;
       document.getElementById('presentationOverlay').classList.remove('hidden');
       document.body.style.overflow = 'hidden';
       renderPresentationSlide();
@@ -2106,6 +2241,7 @@
       const weekItems = getWeekAnnouncements();
       const currentDept = presState.deptOrder[presState.currentIndex];
       const deptItems = weekItems.filter(i => i.dept === currentDept.id);
+      const wkInfo = getWeekRangeInfo(state.selectedWeek);
 
       document.getElementById('presDeptTabs').innerHTML = presState.deptOrder.map((d, idx) => {
         const isCurrent = idx === presState.currentIndex;
@@ -2126,7 +2262,7 @@
       const slideBox = document.getElementById('presSlideContent');
 
       if (currentDept.id === '__workshop__') {
-        const ws = state.workshops[state.selectedWeekKey] || {};
+        const ws = state.workshops[state.selectedWeek] || {};
         const statusMeta = getWorkshopStatusMeta(ws.status || 'scheduled');
         const safeUrl = sanitizeUrl(ws.linkUrl);
         slideBox.innerHTML = `
@@ -2135,7 +2271,7 @@
               <span class="px-4 py-1.5 rounded-2xl text-xl font-bold text-white bg-sky-600 shadow-sm">週三進修研習專區</span>
               <span class="px-3 py-1 rounded-full text-sm font-bold ${statusMeta.badgeCls}">${statusMeta.label}</span>
             </div>
-            <span class="text-base font-semibold text-slate-500">${escapeHtml(formatWeekRangeText(state.selectedWeekKey, true))}</span>
+            <span class="text-base font-semibold text-slate-500">${escapeHtml(wkInfo.fullRange)}</span>
           </div>
           <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-8 space-y-6">
             <h3 class="text-3xl font-bold text-slate-900 leading-snug">${escapeHtml(ws.topic || '本週無全校性研習（自主備課）')}</h3>
@@ -2271,11 +2407,10 @@
 
     function triggerPrint() {
       const weekItems = getWeekAnnouncements();
-      const meta = state.weekMeta[state.selectedWeekKey] || {};
-      const ws = state.workshops[state.selectedWeekKey];
+      const meta = state.weekMeta[state.selectedWeek] || {};
+      const ws = state.workshops[state.selectedWeek];
       const todayStr = new Date().toLocaleDateString('zh-TW');
-      const fullRange = formatWeekRangeText(state.selectedWeekKey, true);
-      const termTag = getCurrentTermWeekLabel();
+      const weekLabel = getSelectedWeekLabel(true);
 
       let html = `
         <div style="border-bottom: 2px solid #0F172A; padding-bottom: 10px; margin-bottom: 14px;">
@@ -2283,7 +2418,7 @@
             ${escapeHtml(state.config.schoolName)} 教師晨會各處室報告紀錄
           </h1>
           <div style="display:flex; justify-content:space-between; font-size: 10pt; margin-top: 8px; color: #334155;">
-            <span>週次日期：${escapeHtml(fullRange)}${termTag ? '（' + escapeHtml(termTag) + '）' : ''}</span>
+            <span>週次日期：${escapeHtml(weekLabel)}</span>
             <span>列印日期：${todayStr}</span>
           </div>
         </div>
@@ -2366,12 +2501,11 @@
 
     function exportToWord() {
       const weekItems = getWeekAnnouncements();
-      const meta = state.weekMeta[state.selectedWeekKey] || {};
-      const ws = state.workshops[state.selectedWeekKey];
+      const meta = state.weekMeta[state.selectedWeek] || {};
+      const ws = state.workshops[state.selectedWeek];
       const todayStr = new Date().toLocaleDateString('zh-TW');
       const school = state.config.schoolName || '○○國民中小學';
-      const fullRange = formatWeekRangeText(state.selectedWeekKey, true);
-      const termTag = getCurrentTermWeekLabel();
+      const weekLabel = getSelectedWeekLabel(true);
 
       let deptSectionsHtml = '';
       DEPARTMENTS.forEach(dept => {
@@ -2455,7 +2589,7 @@
       xmlns="http://www.w3.org/TR/REC-html40">
 <head>
   <meta charset="utf-8" />
-  <title>${escapeHtml(school)} ${escapeHtml(fullRange)} 教師晨會會議紀錄</title>
+  <title>${escapeHtml(school)} ${escapeHtml(weekLabel)} 教師晨會會議紀錄</title>
   <!--[if gte mso 9]>
   <xml>
     <w:WordDocument>
@@ -2482,7 +2616,7 @@
 </head>
 <body>
   <h1>${escapeHtml(school)} 教師晨會會議紀錄</h1>
-  <div class="meta-line">${escapeHtml(fullRange)}${termTag ? '　（' + escapeHtml(termTag) + '）' : ''}　｜　產出日期：${todayStr}</div>
+  <div class="meta-line">${escapeHtml(weekLabel)}　｜　產出日期：${todayStr}</div>
 
   <table class="data-table">
     <tr>
@@ -2529,7 +2663,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${school}_${state.selectedWeekKey}_教師晨會會議紀錄.doc`;
+      a.download = `${school}_${state.selectedWeek}_教師晨會會議紀錄.doc`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -2544,10 +2678,11 @@
 
     function exportToCsv() {
       const weekItems = getWeekAnnouncements();
-      const ws = state.workshops[state.selectedWeekKey];
+      const meta = state.weekMeta[state.selectedWeek] || {};
+      const ws = state.workshops[state.selectedWeek];
       const school = state.config.schoolName || '○○國民中小學';
-      const fullRange = formatWeekRangeText(state.selectedWeekKey, true);
-      const termTag = getCurrentTermWeekLabel();
+      const wkInfo = getWeekRangeInfo(state.selectedWeek);
+      const termLabel = (meta.termWeekLabel || '').trim();
       const priorityText = { urgent: '急件', important: '重要', normal: '一般' };
 
       const headers = ['週次區間', '學期週次備註', '分類/處室', '承辦組別', '急迫等級', '宣達對象', '是否置頂', '標題/主題', '詳細內容', '期限/時間', '相關連結', '更新時間'];
@@ -2564,8 +2699,8 @@
         ].filter(Boolean).join('；');
 
         rows.push([
-          fullRange,
-          termTag,
+          wkInfo.fullRange,
+          termLabel,
           '週三進修研習',
           '教務處',
           '重要',
@@ -2583,8 +2718,8 @@
         const list = weekItems.filter(i => i.dept === dept.id);
         list.forEach(item => {
           rows.push([
-            fullRange,
-            termTag,
+            wkInfo.fullRange,
+            termLabel,
             dept.name,
             item.section || '',
             priorityText[item.priority] || '一般',
@@ -2604,7 +2739,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${school}_${state.selectedWeekKey}_晨會報告紀錄.csv`;
+      a.download = `${school}_${state.selectedWeek}_晨會報告紀錄.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -2614,7 +2749,6 @@
 
     // ==================== CRUD 互動與表單 ====================
     function openAnnouncementModal(id = null, defaultDept = null) {
-      if (state.isReadonly) return;
       const form = document.getElementById('announcementForm');
       form.reset();
 
@@ -2627,12 +2761,13 @@
         pinWrapper.classList.remove('flex');
       }
 
+      const wkInfo = getWeekRangeInfo(state.selectedWeek);
+
       if (id) {
         const item = state.announcements.find(a => a.id === id);
         if (!item) return;
-        document.getElementById('modalFormTitle').textContent = `編輯晨會報告事項（${formatWeekRangeText(item.week, true)}）`;
+        document.getElementById('modalFormTitle').textContent = '編輯晨會報告事項';
         document.getElementById('formId').value = item.id;
-        document.getElementById('formWeekKey').value = item.week || state.selectedWeekKey;
         document.getElementById('formDept').value = item.dept;
         document.getElementById('formSection').value = item.section || '';
         document.getElementById('formPriority').value = item.priority || 'normal';
@@ -2644,9 +2779,8 @@
         document.getElementById('formLinkLabel').value = item.linkLabel || '';
         document.getElementById('formPinned').checked = Boolean(item.pinned);
       } else {
-        document.getElementById('modalFormTitle').textContent = `新增報告事項（${formatWeekRangeText(state.selectedWeekKey, true)}）`;
+        document.getElementById('modalFormTitle').textContent = `新增報告（${wkInfo.fullRange}）`;
         document.getElementById('formId').value = '';
-        document.getElementById('formWeekKey').value = state.selectedWeekKey;
         document.getElementById('formDept').value = defaultDept || (state.selectedDept !== 'ALL' ? state.selectedDept : 'academic');
       }
 
@@ -2655,15 +2789,13 @@
 
     async function handleAnnouncementSubmit(e) {
       e.preventDefault();
-      if (state.isReadonly) return;
       const btn = document.getElementById('btnSubmitForm');
       const existingId = document.getElementById('formId').value;
-      const targetWeekKey = document.getElementById('formWeekKey').value || state.selectedWeekKey;
       const customPin = document.getElementById('formAdminPin').value;
 
       const record = {
         id: existingId || ('ann-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
-        week: targetWeekKey,
+        week: state.selectedWeek,
         dept: document.getElementById('formDept').value,
         section: document.getElementById('formSection').value.trim(),
         priority: document.getElementById('formPriority').value,
@@ -2704,7 +2836,6 @@
     }
 
     async function deleteAnnouncement(id) {
-      if (state.isReadonly) return;
       const item = state.announcements.find(a => a.id === id);
       if (!item) return;
 
@@ -2713,7 +2844,6 @@
         title: '刪除報告事項',
         message: `確定要刪除「${item.title}」這則報告嗎？此操作無法復原。`,
         okText: '確定刪除',
-        okColor: 'bg-rose-600 hover:bg-rose-700',
         requirePin: needPin
       });
       if (!result.confirmed) return;
@@ -2731,14 +2861,12 @@
       }
     }
 
-    function openConfirmDialog({ title = '確認操作', message = '', okText = '確定', okColor = 'bg-rose-600 hover:bg-rose-700', requirePin = false }) {
+    function openConfirmDialog({ title = '確認操作', message = '', okText = '確定', requirePin = false }) {
       return new Promise((resolve) => {
         confirmDialogResolver = resolve;
         document.getElementById('confirmDialogTitle').textContent = title;
         document.getElementById('confirmDialogMessage').textContent = message;
-        const okBtn = document.getElementById('confirmDialogOkBtn');
-        okBtn.textContent = okText;
-        okBtn.className = `px-4 py-2 rounded-lg text-sm font-semibold text-white transition ${okColor}`;
+        document.getElementById('confirmDialogOkBtn').textContent = okText;
 
         const pinBox = document.getElementById('confirmDialogPinBox');
         const pinInput = document.getElementById('confirmDialogPinInput');
@@ -2765,9 +2893,9 @@
     }
 
     function openWeekMetaModal() {
-      if (state.isReadonly) return;
-      const meta = state.weekMeta[state.selectedWeekKey] || {};
-      document.getElementById('weekMetaModalRange').textContent = formatWeekRangeText(state.selectedWeekKey, true);
+      const meta = state.weekMeta[state.selectedWeek] || {};
+      const wkInfo = getWeekRangeInfo(state.selectedWeek);
+      document.getElementById('weekMetaModalSubtitle').textContent = wkInfo.fullRange;
       document.getElementById('metaTermWeekLabel').value = meta.termWeekLabel || '';
       document.getElementById('metaChiefDuty').value = meta.chiefDuty || '';
       document.getElementById('metaDutyTeachers').value = meta.dutyTeachers || '';
@@ -2789,11 +2917,10 @@
 
     async function handleWeekMetaSubmit(e) {
       e.preventDefault();
-      if (state.isReadonly) return;
       const btn = document.getElementById('btnSubmitWeekMeta');
       const customPin = document.getElementById('metaAdminPin').value;
       const payload = {
-        week: state.selectedWeekKey,
+        week: state.selectedWeek,
         termWeekLabel: document.getElementById('metaTermWeekLabel').value.trim(),
         chiefDuty: document.getElementById('metaChiefDuty').value.trim(),
         dutyTeachers: document.getElementById('metaDutyTeachers').value.trim(),
@@ -2808,9 +2935,8 @@
         if (state.gasUrl) {
           await postToGas('saveWeekMeta', payload, customPin);
         }
-        state.weekMeta[state.selectedWeekKey] = payload;
+        state.weekMeta[state.selectedWeek] = payload;
         saveLocalData();
-        updateHeaderUI();
         renderWeekMeta();
         closeModal('weekMetaModal');
         showToast(state.gasUrl ? '本週值週資訊已同步至 Google 試算表' : '本週值週資訊已更新', 'success');
@@ -2823,16 +2949,13 @@
     }
 
     function openSettingsModal() {
-      if (state.isReadonly) return;
       document.getElementById('cfgSchoolName').value = state.config.schoolName || '';
       document.getElementById('cfgGasUrl').value = state.gasUrl || '';
       document.getElementById('cfgSavedPin').value = state.savedPin || '';
-      document.getElementById('cfgReadonlyUrl').value = getReadonlyShareUrl() || 'https://您的帳號.github.io/專案名稱/?view=readonly';
       document.getElementById('settingsModal').classList.remove('hidden');
     }
 
     async function saveSettings() {
-      if (state.isReadonly) return;
       const newSchool = document.getElementById('cfgSchoolName').value.trim() || '○○國民中小學';
       const newGasUrl = document.getElementById('cfgGasUrl').value.trim();
       const newPin = document.getElementById('cfgSavedPin').value.trim();
@@ -2849,9 +2972,7 @@
 
       if (state.gasUrl && !gasChanged) {
         try {
-          await postToGas('saveConfig', {
-            schoolName: newSchool
-          });
+          await postToGas('saveConfig', { schoolName: newSchool });
         } catch (err) {
           console.warn('同步學校名稱至試算表失敗:', err);
         }
@@ -2902,7 +3023,7 @@
       }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `晨會看板備份_${state.selectedWeekKey}.json`;
+      a.download = `晨會看板備份_${state.selectedWeek}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
       showToast('已下載 JSON 備份檔', 'success');
@@ -2946,8 +3067,10 @@
       state.weekMeta = demo.weekMeta;
       state.workshops = demo.workshops;
       state.announcements = demo.announcements;
-      goToCurrentWeek();
+      state.selectedWeek = getCurrentSundayKey();
       saveLocalData();
+      updateHeaderUI();
+      renderAll();
       closeModal('settingsModal');
       showToast('已恢復內建範例資料', 'info');
     }
@@ -2992,8 +3115,8 @@
       if (!deadlineStr) return '';
       const today = new Date();
       today.setHours(0, 0, 0, 0);
-      const target = new Date(deadlineStr + 'T00:00:00');
-      if (isNaN(target.getTime())) return '';
+      const target = parseYmd(deadlineStr);
+      if (!target) return '';
 
       const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
       const sz = large ? 'px-2.5 py-1 text-xs sm:text-sm' : 'px-2 py-0.5 text-[11px]';
