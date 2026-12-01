@@ -9,6 +9,7 @@
   <link rel="apple-touch-icon" href="./school.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -54,6 +55,33 @@
     }
     .toast-enter {
       animation: slideUpFade 0.22s ease-out forwards;
+    }
+
+    /* 螢幕畫筆畫布樣式：防止觸控大屏與平板書寫時誤捲動 */
+    #penCanvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 畫筆繪圖游標提示 */
+    .pen-cursor-draw { cursor: crosshair; }
+    .pen-cursor-text { cursor: text; }
+    .pen-cursor-erase { cursor: cell; }
+
+    /* 虛擬雷射筆拖曳劃圈時防止文字誤選反白 */
+    body.laser-dragging {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+
+    /* 深色校徽黑屏待機幕平滑淡入動畫 */
+    @keyframes blackoutFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .blackout-enter {
+      animation: blackoutFadeIn 0.22s ease-out forwards;
     }
 
     /* 唯讀檢視模式：隱藏所有編輯、新增、刪除、沿用與設定按鈕 */
@@ -160,6 +188,28 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
             <span class="hidden md:inline">同步</span>
+          </button>
+
+          <!-- 虛擬雷射筆按鈕（一般模式與唯讀模式皆可使用，快捷鍵 L） -->
+          <button id="btnHeaderLaser" onclick="toggleLaserMode()" title="開啟虛擬雷射筆（發光光點＋自動淡出軌跡，快捷鍵 L）" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200/80 hover:bg-amber-100 transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]"></span>
+            <span class="hidden sm:inline">雷射筆</span>
+          </button>
+
+          <!-- 螢幕畫筆劃記按鈕（一般模式與唯讀模式皆可使用） -->
+          <button id="btnHeaderPen" onclick="togglePenMode()" title="開啟螢幕畫筆劃記與截圖（快捷鍵 Alt+D）" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-rose-700 bg-rose-50 border border-rose-200/80 hover:bg-rose-100 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+            <span class="hidden sm:inline">畫筆</span>
+          </button>
+
+          <!-- 一鍵黑屏待機幕按鈕（相容簡報筆 B / . 鍵，唯讀模式亦可使用） -->
+          <button id="btnHeaderBlackout" onclick="toggleBlackoutMode()" title="切換深色校徽黑屏待機幕（快捷鍵 B 或 .，相容實體簡報筆黑屏鍵）" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 border border-slate-200/90 hover:bg-slate-200/80 transition">
+            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+            <span class="hidden sm:inline">黑屏</span>
           </button>
 
           <!-- 簡報投影模式 -->
@@ -310,19 +360,19 @@
       </div>
     </section>
 
-    <!-- 2. 篩選與檢視控制列 -->
+    <!-- 2. 篩選、排序與檢視控制列 -->
     <section class="bg-white rounded-2xl border border-slate-200/90 p-3.5 shadow-sm space-y-3">
       <!-- 處室快速分頁 -->
       <div id="deptFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         <!-- 動態渲染 全部 + 8 處室按鈕 -->
       </div>
 
-      <!-- 次要篩選：對象、搜尋、全年度切換、檢視模式 -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100">
+      <!-- 次要篩選：搜尋、全年度切換、對象、等級、排序、檢視模式 -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100">
         <div class="flex flex-wrap items-center gap-2">
           <div class="relative flex-1 sm:flex-initial">
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input id="searchInput" type="text" oninput="renderBoard()" placeholder="搜尋標題、內容、承辦組別..." class="w-full sm:w-64 pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-400 transition" />
+            <input id="searchInput" type="text" oninput="renderBoard()" placeholder="搜尋標題、內容、承辦組別..." class="w-full sm:w-56 pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-400 transition" />
           </div>
 
           <!-- 搜尋範圍切換：僅搜本週 / 搜全年度 -->
@@ -331,7 +381,7 @@
             <button id="btnScopeAll" type="button" onclick="setSearchScope('all')" class="px-2.5 py-1 rounded-md text-xs font-semibold transition">搜全年度</button>
           </div>
 
-          <select id="audienceFilter" onchange="renderBoard()" class="text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:bg-white focus:border-slate-400">
+          <select id="audienceFilter" onchange="renderBoard()" class="text-sm bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:bg-white focus:border-slate-400">
             <option value="ALL">對象：全部</option>
             <option value="全體教師">全體教師</option>
             <option value="導師必看">導師必看</option>
@@ -340,19 +390,28 @@
             <option value="附幼教師">附幼教師</option>
           </select>
 
-          <select id="priorityFilter" onchange="renderBoard()" class="text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:bg-white focus:border-slate-400">
+          <select id="priorityFilter" onchange="renderBoard()" class="text-sm bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:bg-white focus:border-slate-400">
             <option value="ALL">等級：全部</option>
             <option value="urgent">僅看急件</option>
             <option value="important">重要以上</option>
           </select>
+
+          <!-- 公告時間與自訂排序選單（預設：時間最早→最晚，一般與唯讀模式皆可切換） -->
+          <div class="relative inline-flex items-center">
+            <svg class="w-3.5 h-3.5 text-indigo-600 absolute left-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+            </svg>
+            <select id="sortOrderSelect" onchange="setSortMode(this.value)" aria-label="排序方式" title="切換公告排列順序（同步套用於看板、條列、簡報與會議紀錄匯出）" class="text-sm font-medium bg-indigo-50/70 border border-indigo-200/80 rounded-lg pl-7 pr-2.5 py-1.5 text-indigo-900 focus:outline-none focus:bg-white focus:border-indigo-400 cursor-pointer transition">
+              <option value="created_asc">排序：時間（最早→最晚）</option>
+              <option value="created_desc">排序：時間（最晚→最早）</option>
+              <option value="deadline_asc">排序：截止期限（早→晚）</option>
+              <option value="admin_default">排序：行政預設（置頂/急件）</option>
+            </select>
+          </div>
         </div>
 
         <!-- 檢視切換 + 統計 -->
-        <div class="flex items-center justify-between sm:justify-end gap-3">
-          <span class="hidden xl:inline-flex items-center gap-1 text-xs text-slate-400">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/></svg>
-            點擊任意事項卡片可放大顯示
-          </span>
+        <div class="flex items-center justify-between lg:justify-end gap-3 shrink-0">
           <span id="totalVisibleCount" class="text-xs font-medium text-slate-500">顯示 0 則報告</span>
           <div class="inline-flex bg-slate-100 rounded-lg p-0.5 border border-slate-200/80">
             <button id="btnViewGrid" onclick="setViewMode('grid')" class="px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1">
@@ -371,7 +430,7 @@
       <div id="allScopeBanner" class="hidden bg-indigo-50/80 border border-indigo-200/80 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-800">
         <div class="flex items-center gap-2">
           <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-          <span><strong>全年度歷史搜尋模式</strong>：目前跨越所有週次檢索公告，每則卡片皆會標示所屬週次並可一鍵跳轉。</span>
+          <span><strong>全年度歷史搜尋模式</strong>：目前跨越所有週次檢索公告（依所選排序呈現），每則卡片皆會標示所屬週次並可一鍵跳轉。</span>
         </div>
         <button type="button" onclick="setSearchScope('week')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-100 font-semibold text-indigo-700 transition">
           切回僅看本週
@@ -388,7 +447,7 @@
   <!-- 頁尾 -->
   <footer class="no-print border-t border-slate-200/80 bg-white mt-8 py-4">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-      <p>教師晨會報告告示板 · 含校徽旗艦版（全年度週次＋點擊放大＋沿用下週＋LINE 摘要＋全年度搜尋＋附圖海報＋唯讀模式）</p>
+      <p>教師晨會報告告示板 · 簡報輔助完整版（L 雷射筆｜B / . 黑屏待機｜Alt+D 螢幕畫筆｜處室整頁智慧捲動與單則逐頁）</p>
       <p id="lastSyncText">尚未進行雲端同步</p>
     </div>
   </footer>
@@ -408,6 +467,24 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+          <!-- 快速開啟虛擬雷射筆 -->
+          <button type="button" onclick="toggleLaserMode()" title="開啟虛擬雷射筆指向重點 (快捷鍵 L)" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 transition">
+            <span class="w-2 h-2 rounded-full bg-red-500"></span>
+            <span class="hidden sm:inline">雷射筆</span>
+          </button>
+
+          <!-- 快速開啟螢幕畫筆 -->
+          <button type="button" onclick="togglePenMode()" title="開啟螢幕畫筆劃記重點 (Alt+D)" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+            <span class="hidden sm:inline">畫筆劃記</span>
+          </button>
+
+          <!-- 快速啟動黑屏待機幕 -->
+          <button type="button" onclick="toggleBlackoutMode()" title="切換深色校徽黑屏待機幕 (快捷鍵 B 或 .)" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold inline-flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <span class="hidden sm:inline">黑屏</span>
+          </button>
+
           <!-- 字體大小即時縮放控制 -->
           <div class="inline-flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shadow-sm" title="調整閱讀字體大小（快捷鍵 - / +）">
             <button type="button" onclick="adjustSpotlightFont(-1)" id="btnFontDec" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-35 transition">A-</button>
@@ -567,23 +644,52 @@
     </div>
   </div>
 
-  <!-- ==================== 簡報投影模式 Overlay ==================== -->
+  <!-- ==================== 簡報投影模式 Overlay（支援處室整頁智慧捲動 / 單則逐頁） ==================== -->
   <div id="presentationOverlay" class="no-print hidden fixed inset-0 z-50 bg-slate-50 flex flex-col">
-    <!-- 投影頂部列（含圓角白底校徽） -->
-    <div class="bg-slate-900 text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-md">
-      <div class="flex items-center gap-3">
+    <!-- 投影頂部列（含圓角白底校徽、雙模式切換、雷射筆、畫筆與計時器） -->
+    <div class="bg-slate-900 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md">
+      <div class="flex items-center gap-3 min-w-0">
         <div id="presLogoWrap" class="w-9 h-9 rounded-lg bg-white p-0.5 flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
           <img src="./school.png" alt="學校校徽" class="w-full h-full object-contain" onerror="document.getElementById('presLogoWrap').classList.add('hidden')" />
         </div>
-        <span class="px-2.5 py-1 rounded-md bg-white/10 text-xs font-semibold tracking-wider text-slate-200">晨會簡報模式</span>
-        <h2 id="presTitle" class="text-lg font-bold tracking-wide"></h2>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-white/10 text-[11px] font-semibold tracking-wider text-slate-200 shrink-0">晨會簡報模式</span>
+            <h2 id="presTitle" class="text-base sm:text-lg font-bold tracking-wide truncate"></h2>
+          </div>
+        </div>
       </div>
 
-      <!-- 內建晨會計時器 & 控制按鈕 -->
-      <div class="flex items-center gap-3">
+      <!-- 右側控制群組 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- 處室整頁 / 單則逐頁 雙模式切換鈕 -->
+        <div class="inline-flex items-center bg-slate-800 border border-slate-700 rounded-xl p-0.5" title="切換「處室整頁（支援簡報筆頁內智慧捲動）」或「單則逐頁（一次放大一則）」">
+          <button id="btnPresModeDept" type="button" onclick="setPresentationMode('dept')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition">處室整頁</button>
+          <button id="btnPresModeItem" type="button" onclick="setPresentationMode('item')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition">單則逐頁</button>
+        </div>
+
+        <!-- 虛擬雷射筆 -->
+        <button id="btnPresLaser" type="button" onclick="toggleLaserMode()" title="開啟虛擬雷射筆 (快捷鍵 L)" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]"></span>
+          <span>雷射筆</span>
+        </button>
+
+        <!-- 螢幕畫筆 -->
+        <button type="button" onclick="togglePenMode()" title="開啟螢幕畫筆劃記與截圖 (Alt+D)" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+          <span>畫筆</span>
+        </button>
+
+        <!-- 深色校徽黑屏待機幕 -->
+        <button id="btnPresBlackout" type="button" onclick="toggleBlackoutMode()" title="切換深色校徽黑屏待機幕（快捷鍵 B 或 .，相容簡報筆黑屏鍵）" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-100 text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          <span>黑屏</span>
+        </button>
+
+        <!-- 內建晨會計時器 -->
         <div class="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5">
           <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span id="timerDisplay" class="font-mono text-base font-bold text-emerald-400 min-w-[52px] text-center">03:00</span>
+          <span id="timerDisplay" class="font-mono text-sm sm:text-base font-bold text-emerald-400 min-w-[48px] text-center">03:00</span>
           <div class="flex items-center gap-1 border-l border-slate-700 pl-2">
             <button onclick="setTimerMinutes(1)" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200">1分</button>
             <button onclick="setTimerMinutes(3)" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200">3分</button>
@@ -593,7 +699,7 @@
           </div>
         </div>
 
-        <button onclick="closePresentationMode()" class="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-medium transition inline-flex items-center gap-1.5">
+        <button onclick="closePresentationMode()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-medium transition inline-flex items-center gap-1.5">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
           結束簡報 (Esc)
         </button>
@@ -605,22 +711,29 @@
       <!-- 動態渲染 -->
     </div>
 
-    <!-- 投影片主體 -->
-    <div class="flex-1 overflow-y-auto px-6 sm:px-12 py-8">
-      <div id="presSlideContent" class="max-w-5xl mx-auto space-y-5">
-        <!-- 動態渲染 -->
+    <!-- 投影片主體（支援頁內智慧捲動與下方內容提示膠囊） -->
+    <div class="relative flex-1 overflow-hidden flex flex-col">
+      <div id="presScrollContainer" class="flex-1 overflow-y-auto px-6 sm:px-12 py-8 scroll-smooth">
+        <div id="presSlideContent" class="max-w-5xl mx-auto space-y-5">
+          <!-- 動態渲染 -->
+        </div>
       </div>
+
+      <!-- 處室整頁模式：下方尚有內容提示膠囊 -->
+      <button id="presScrollHint" type="button" onclick="stepPresentation(1)" class="hidden absolute bottom-4 right-6 z-10 px-3.5 py-2 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white text-xs font-semibold shadow-lg backdrop-blur-sm inline-flex items-center gap-1.5 transition animate-bounce">
+        <span>↓ 下方尚有內容，按下一頁繼續捲動</span>
+      </button>
     </div>
 
     <!-- 投影底部導覽列 -->
-    <div class="bg-white border-t border-slate-200 px-6 py-3 flex items-center justify-between">
+    <div class="bg-white border-t border-slate-200 px-6 py-3 flex items-center justify-between gap-2">
       <button onclick="stepPresentation(-1)" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-sm font-semibold text-slate-700 inline-flex items-center gap-2 transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-        上一頁 (←)
+        <span id="presPrevBtnText">上一頁 (←)</span>
       </button>
-      <div id="presProgressText" class="text-sm font-medium text-slate-500"></div>
+      <div id="presProgressText" class="text-xs sm:text-sm font-medium text-slate-500 text-center"></div>
       <button onclick="stepPresentation(1)" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-sm font-semibold text-white inline-flex items-center gap-2 transition">
-        下一頁 (→)
+        <span id="presNextBtnText">下一頁 (→)</span>
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
       </button>
     </div>
@@ -928,7 +1041,7 @@
             </button>
           </div>
           <p class="text-xs text-slate-500 leading-relaxed">
-            將此網址分享給全校教師或放上學校官網首頁，開啟後會自動隱藏「新增、編輯、刪除、沿用與設定」按鈕，避免誤觸。
+            將此網址分享給全校教師或放上學校官網首頁，開啟後會自動隱藏「新增、編輯、刪除、沿用與設定」按鈕（仍可切換排序、使用雷射筆、螢幕畫筆與截圖下載）。
           </p>
         </div>
 
@@ -975,6 +1088,14 @@
         <h3 id="lightboxTitle" class="text-sm sm:text-base font-bold truncate"></h3>
       </div>
       <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="toggleLaserMode()" title="使用虛擬雷射筆指向海報重點 (L)" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-xs sm:text-sm font-semibold text-amber-200 inline-flex items-center gap-1.5 transition">
+          <span class="w-2 h-2 rounded-full bg-red-500"></span>
+          雷射筆
+        </button>
+        <button type="button" onclick="togglePenMode()" title="直接在海報上劃記並截圖 (Alt+D)" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-1.5 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+          標註海報
+        </button>
         <a id="lightboxOpenRaw" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-semibold text-white inline-flex items-center gap-1.5 transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
           開啟原圖
@@ -989,8 +1110,194 @@
     </div>
   </div>
 
+  <!-- ==================== 虛擬雷射筆全螢幕光學圖層與迷你控制膠囊 ==================== -->
+  <canvas id="laserCanvas" class="no-print hidden fixed inset-0 z-[80] w-screen h-screen pointer-events-none"></canvas>
+
+  <div id="laserCapsule" class="no-print hidden fixed top-20 right-5 z-[86] bg-slate-900/92 backdrop-blur-md text-white rounded-full shadow-2xl border border-slate-700/80 px-3 py-1.5 flex items-center gap-2 select-none">
+    <span class="text-[11px] font-bold tracking-wide text-slate-300 pl-0.5">雷射筆</span>
+    <div class="w-px h-4 bg-slate-700"></div>
+    <button type="button" id="btnLaserRed" onclick="setLaserColor('red')" title="紅光雷射（預設）" class="w-5 h-5 rounded-full bg-red-500 border-2 border-white shadow-[0_0_8px_rgba(239,68,68,0.9)] transition"></button>
+    <button type="button" id="btnLaserGreen" onclick="setLaserColor('green')" title="綠光雷射（高對比）" class="w-5 h-5 rounded-full bg-emerald-400 border-2 border-transparent hover:scale-110 transition"></button>
+    <div class="w-px h-4 bg-slate-700"></div>
+    <span class="hidden sm:inline text-[11px] text-slate-400">拖曳劃圈自動淡出</span>
+    <button type="button" onclick="closeLaserMode()" title="關閉雷射筆 (L 或 Esc)" class="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <!-- ==================== 螢幕畫筆全螢幕透明畫布與懸浮工具列 ==================== -->
+  <canvas id="penCanvas" class="no-print hidden fixed inset-0 z-[75] w-screen h-screen pointer-events-none"></canvas>
+
+  <!-- 點擊螢幕輸入短文字浮動框 -->
+  <div id="penTextEditor" class="no-print hidden fixed z-[82] bg-white rounded-xl shadow-2xl border-2 border-slate-900 p-2 flex items-center gap-1.5" style="min-width: 240px;">
+    <input id="penTextInput" type="text" placeholder="輸入標註說明，按 Enter 確認..." class="flex-1 text-sm font-semibold text-slate-900 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:bg-white focus:border-slate-500" />
+    <button type="button" onclick="commitPenText()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shrink-0">確定</button>
+    <button type="button" onclick="cancelPenText()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0" title="取消">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <!-- 可拖曳懸浮畫筆工具列（截圖時會自動隱藏） -->
+  <div id="penToolbar" class="no-print hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[85] max-w-[96vw]">
+    <div class="bg-slate-900/95 backdrop-blur-md text-white rounded-2xl shadow-2xl border border-slate-700/80 px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5">
+      <!-- 拖曳把手 -->
+      <div id="penToolbarDragHandle" title="按住此處拖曳移動工具列位置" class="cursor-grab active:cursor-grabbing px-1.5 py-1.5 text-slate-400 hover:text-white flex items-center shrink-0 select-none">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+          <path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm-1.5 7.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zm9-13.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm-1.5 7.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
+        </svg>
+      </div>
+
+      <!-- 游標穿透模式 -->
+      <button type="button" data-pen-tool="cursor" onclick="setPenTool('cursor')" title="游標穿透：暫停繪圖以便捲動或點擊網頁（保留現有筆跡）" class="pen-tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/></svg>
+        <span class="hidden md:inline">穿透</span>
+      </button>
+
+      <div class="w-px h-6 bg-slate-700 mx-0.5"></div>
+
+      <!-- 完整簡報標註工具組（選項 B） -->
+      <button type="button" data-pen-tool="pen" onclick="setPenTool('pen')" title="原子筆：手寫圈選重點" class="pen-tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+        <span class="hidden sm:inline">畫筆</span>
+      </button>
+
+      <button type="button" data-pen-tool="highlighter" onclick="setPenTool('highlighter')" title="螢光筆：半透明不遮字" class="pen-tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        <span class="hidden sm:inline">螢光</span>
+      </button>
+
+      <button type="button" data-pen-tool="arrow" onclick="setPenTool('arrow')" title="箭頭：標註動線與指引" class="pen-tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7m0 0H9m8 0v8"/></svg>
+        <span class="hidden lg:inline">箭頭</span>
+      </button>
+
+      <button type="button" data-pen-tool="rect" onclick="setPenTool('rect')" title="矩形框：工整框選重點" class="pen-tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg>
+        <span class="hidden lg:inline">框選</span>
+      </button>
+
+      <button type="button" data-pen-tool="text" onclick="setPenTool('text')" title="文字標註：點擊畫面輸入說明文字" class="pen-tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition">
+        <span class="font-serif font-extrabold text-sm leading-none px-0.5">T</span>
+        <span class="hidden lg:inline">文字</span>
+      </button>
+
+      <button type="button" data-pen-tool="eraser" onclick="setPenTool('eraser')" title="橡皮擦：局部擦除筆跡" class="pen-tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 19H9l-6-6 9-9 8 8-5 5m-3-3l5 5"/></svg>
+        <span class="hidden md:inline">擦除</span>
+      </button>
+
+      <div class="w-px h-6 bg-slate-700 mx-0.5"></div>
+
+      <!-- 5 色選擇 -->
+      <div class="flex items-center gap-1.5 px-1">
+        <button type="button" data-pen-color="#EF4444" onclick="setPenColor('#EF4444')" title="紅色" class="pen-color-btn w-5 h-5 rounded-full bg-red-500 border-2 border-transparent hover:scale-110 transition"></button>
+        <button type="button" data-pen-color="#2563EB" onclick="setPenColor('#2563EB')" title="藍色" class="pen-color-btn w-5 h-5 rounded-full bg-blue-600 border-2 border-transparent hover:scale-110 transition"></button>
+        <button type="button" data-pen-color="#16A34A" onclick="setPenColor('#16A34A')" title="綠色" class="pen-color-btn w-5 h-5 rounded-full bg-green-600 border-2 border-transparent hover:scale-110 transition"></button>
+        <button type="button" data-pen-color="#FACC15" onclick="setPenColor('#FACC15')" title="黃色" class="pen-color-btn w-5 h-5 rounded-full bg-yellow-400 border-2 border-transparent hover:scale-110 transition"></button>
+        <button type="button" data-pen-color="#0F172A" onclick="setPenColor('#0F172A')" title="深黑色" class="pen-color-btn w-5 h-5 rounded-full bg-slate-950 border-2 border-slate-500 hover:scale-110 transition"></button>
+      </div>
+
+      <!-- 3 段粗細 -->
+      <div class="inline-flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700">
+        <button type="button" data-pen-size="sm" onclick="setPenSize('sm')" title="細筆觸" class="pen-size-btn px-2 py-1 rounded-lg text-[11px] font-bold transition">細</button>
+        <button type="button" data-pen-size="md" onclick="setPenSize('md')" title="中筆觸" class="pen-size-btn px-2 py-1 rounded-lg text-[11px] font-bold transition">中</button>
+        <button type="button" data-pen-size="lg" onclick="setPenSize('lg')" title="粗筆觸" class="pen-size-btn px-2 py-1 rounded-lg text-[11px] font-bold transition">粗</button>
+      </div>
+
+      <div class="w-px h-6 bg-slate-700 mx-0.5"></div>
+
+      <!-- 復原 / 重做 / 清除 -->
+      <button id="btnPenUndo" type="button" onclick="undoPen()" title="復原上一筆 (Ctrl+Z)" class="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l5-5M3 10l5 5"/></svg>
+      </button>
+      <button id="btnPenRedo" type="button" onclick="redoPen()" title="重做 (Ctrl+Y)" class="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a5 5 0 00-5 5v2m15-7l-5-5m5 5l-5 5"/></svg>
+      </button>
+      <button id="btnPenClear" type="button" onclick="clearPenCanvas(false)" title="清除全部筆跡" class="p-1.5 rounded-xl text-rose-300 hover:text-rose-200 hover:bg-rose-950/60 disabled:opacity-35 disabled:cursor-not-allowed transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      </button>
+
+      <div class="w-px h-6 bg-slate-700 mx-0.5"></div>
+
+      <!-- 雙模式截圖下載（選項 B） -->
+      <button id="btnCaptureQuick" type="button" onclick="captureQuickScreenshot()" title="一鍵快速截圖並下載 PNG（自動合成畫面與筆跡）" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>截圖下載</span>
+      </button>
+
+      <button id="btnCaptureNative" type="button" onclick="captureNativeScreen()" title="完整畫面擷取（使用瀏覽器原生截圖，完美擷取 Google 雲端硬碟海報與外部圖片）" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold inline-flex items-center gap-1 shadow-sm transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+        <span class="hidden sm:inline">完整擷取</span>
+      </button>
+
+      <!-- 關閉畫筆 -->
+      <button type="button" onclick="closePenMode()" title="結束畫筆模式 (Esc)" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition ml-0.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 深色簡約校徽黑屏待機幕（相容簡報筆 B / . 鍵＋即時大時鐘） ==================== -->
+  <div id="blackoutOverlay" class="no-print hidden fixed inset-0 z-[90] bg-gradient-to-b from-slate-950 via-[#070D19] to-slate-950 text-white flex flex-col items-center justify-between px-6 py-10 select-none cursor-pointer" onclick="closeBlackoutMode()" role="dialog" aria-modal="true" aria-label="深色校徽待機畫面">
+    <!-- 頂部保留極簡間距 -->
+    <div class="w-full max-w-4xl flex items-center justify-end">
+      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-medium text-slate-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400/80 animate-pulse"></span>
+        簡報黑屏待機中
+      </span>
+    </div>
+
+    <!-- 中央：柔光校徽、學校名稱與低調即時大時鐘 -->
+    <div class="flex flex-col items-center text-center space-y-6 my-auto">
+      <!-- 校徽容器（附防破圖備援圖示） -->
+      <div id="blackoutLogoWrap" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white/95 p-2.5 shadow-[0_0_50px_rgba(255,255,255,0.10)] ring-1 ring-white/20 flex items-center justify-center overflow-hidden">
+        <img
+          id="blackoutSchoolLogo"
+          src="./school.png"
+          alt="學校校徽"
+          class="w-full h-full object-contain"
+          onerror="fallbackBlackoutLogo(this)"
+        />
+        <svg id="blackoutLogoFallback" class="hidden w-12 h-12 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+        </svg>
+      </div>
+
+      <!-- 學校名稱與晨會狀態 -->
+      <div class="space-y-1.5">
+        <h2 id="blackoutSchoolName" class="text-2xl sm:text-3xl font-bold tracking-widest text-slate-100">
+          ○○國民中小學
+        </h2>
+        <p id="blackoutSubtitle" class="text-sm sm:text-base font-medium text-slate-400 tracking-wide">
+          教師晨會進行中
+        </p>
+      </div>
+
+      <!-- 分隔微光線 -->
+      <div class="w-20 h-px bg-gradient-to-r from-transparent via-slate-600/80 to-transparent"></div>
+
+      <!-- 低眩光即時大時鐘與今日日期 -->
+      <div class="space-y-1.5">
+        <div class="flex items-baseline justify-center gap-1.5 font-mono tabular-nums tracking-tight text-slate-100/95">
+          <span id="blackoutClockHm" class="text-6xl sm:text-8xl font-bold leading-none">08:00</span>
+          <span id="blackoutClockSec" class="text-2xl sm:text-3xl font-semibold text-slate-500 leading-none">:00</span>
+        </div>
+        <p id="blackoutDateText" class="text-sm sm:text-base font-medium text-slate-400 tracking-wider"></p>
+      </div>
+    </div>
+
+    <!-- 底部極簡復原提示 -->
+    <p class="text-xs sm:text-sm text-slate-500/90 tracking-wide">
+      按 <kbd class="px-1.5 py-0.5 mx-0.5 rounded bg-white/10 text-slate-300 font-mono text-xs">B</kbd>、
+      <kbd class="px-1.5 py-0.5 mx-0.5 rounded bg-white/10 text-slate-300 font-mono text-xs">.</kbd>、
+      <kbd class="px-1.5 py-0.5 mx-0.5 rounded bg-white/10 text-slate-300 font-mono text-xs">Esc</kbd>
+      或點擊畫面任意處即可恢復投影
+    </p>
+  </div>
+
   <!-- ==================== Toast 提示 ==================== -->
-  <div id="toastContainer" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
+  <div id="toastContainer" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 z-[95] pointer-events-none"></div>
 
   <!-- ==================== 核心腳本 ==================== -->
   <script>
@@ -1035,10 +1342,14 @@
       { label: '特大', title: 'text-4xl sm:text-5xl', body: 'text-2xl sm:text-3xl', meta: 'text-lg sm:text-xl' }
     ];
 
+    const VALID_SORT_MODES = ['created_asc', 'created_desc', 'deadline_asc', 'admin_default'];
+
     const STORAGE_KEYS = {
       DATA: 'school_assembly_yearly_data_v1',
       GAS_URL: 'school_assembly_gas_url_v1',
-      PIN: 'school_assembly_pin_v1'
+      PIN: 'school_assembly_pin_v1',
+      SORT_MODE: 'school_assembly_sort_mode_v1',
+      PRES_MODE: 'school_assembly_pres_mode_v1'
     };
 
     // ==================== 全年度週次（星期日～星期六）日期工具 ====================
@@ -1113,6 +1424,89 @@
       return info.fullRange;
     }
 
+    // ==================== 公告發布／建立時間解析與自訂排序引擎 ====================
+    function getAnnouncementCreatedTime(item) {
+      if (!item) return 0;
+      const idStr = String(item.id || '').trim();
+      const idMatch = /^ann-(\d{12,})/.exec(idStr);
+      if (idMatch) {
+        const ts = Number(idMatch[1]);
+        if (!isNaN(ts) && ts > 0) return ts;
+      }
+      if (item.createdAt) {
+        const cts = Date.parse(item.createdAt);
+        if (!isNaN(cts)) return cts;
+      }
+      if (item.updatedAt) {
+        const uts = Date.parse(item.updatedAt);
+        if (!isNaN(uts)) return uts;
+      }
+      return 0;
+    }
+
+    function getAnnouncementUpdatedTime(item) {
+      if (!item) return 0;
+      if (item.updatedAt) {
+        const uts = Date.parse(item.updatedAt);
+        if (!isNaN(uts)) return uts;
+      }
+      return getAnnouncementCreatedTime(item);
+    }
+
+    function compareAnnouncements(a, b, mode = state.sortMode) {
+      const tA = getAnnouncementCreatedTime(a);
+      const tB = getAnnouncementCreatedTime(b);
+
+      if (mode === 'created_asc') {
+        if (tA !== tB) return tA - tB;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      }
+
+      if (mode === 'created_desc') {
+        if (tA !== tB) return tB - tA;
+        return String(b.id || '').localeCompare(String(a.id || ''));
+      }
+
+      if (mode === 'deadline_asc') {
+        const dA = String(a.deadline || '').trim();
+        const dB = String(b.deadline || '').trim();
+        if (dA && !dB) return -1;
+        if (!dA && dB) return 1;
+        if (dA && dB && dA !== dB) return dA.localeCompare(dB);
+        if (tA !== tB) return tA - tB;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      }
+
+      const pOrder = { urgent: 0, important: 1, normal: 2 };
+      const pinA = Boolean(a.pinned);
+      const pinB = Boolean(b.pinned);
+      if (pinA !== pinB) return pinA ? -1 : 1;
+      const pA = pOrder[a.priority] ?? 2;
+      const pB = pOrder[b.priority] ?? 2;
+      if (pA !== pB) return pA - pB;
+      const uA = getAnnouncementUpdatedTime(a);
+      const uB = getAnnouncementUpdatedTime(b);
+      if (uA !== uB) return uB - uA;
+      return String(b.id || '').localeCompare(String(a.id || ''));
+    }
+
+    function setSortMode(mode, shouldRender = true) {
+      const nextMode = VALID_SORT_MODES.includes(mode) ? mode : 'created_asc';
+      state.sortMode = nextMode;
+      localStorage.setItem(STORAGE_KEYS.SORT_MODE, nextMode);
+
+      const sel = document.getElementById('sortOrderSelect');
+      if (sel && sel.value !== nextMode) {
+        sel.value = nextMode;
+      }
+
+      if (shouldRender) {
+        clearPenCanvas(true);
+        renderUrgentHighlights();
+        renderBoard();
+      }
+    }
+
     // 系統狀態
     let state = {
       config: {
@@ -1124,7 +1518,8 @@
       announcements: [],
       selectedWeek: getCurrentSundayKey(),
       selectedDept: 'ALL',
-      searchScope: 'week', // 'week' | 'all'
+      searchScope: 'week',
+      sortMode: 'created_asc',
       readOnly: false,
       viewMode: 'grid',
       gasUrl: '',
@@ -1136,17 +1531,20 @@
     // 聚焦放大視窗狀態
     let spotlightState = {
       open: false,
-      type: 'announcement', // 'announcement' | 'workshop'
+      type: 'announcement',
       items: [],
       index: 0,
-      fontLevel: 1          // 預設「標準」
+      fontLevel: 1
     };
 
-    // 簡報模式狀態
+    // 簡報模式狀態（支援「處室整頁＋智慧捲動」與「單則逐頁」雙模式）
     let presState = {
       open: false,
+      mode: 'dept',         // 'dept' | 'item'
       deptOrder: [],
-      currentIndex: 0
+      currentIndex: 0,
+      itemSlides: [],
+      itemIndex: 0
     };
 
     // 倒數計時器狀態
@@ -1156,15 +1554,68 @@
       intervalId: null
     };
 
+    // 虛擬雷射筆狀態
+    const LASER_THEMES = {
+      red:   { core: '#FFFFFF', main: '#EF4444', glow: 'rgba(239, 68, 68, 0.95)', halo: 'rgba(239, 68, 68, 0.30)' },
+      green: { core: '#FFFFFF', main: '#22C55E', glow: 'rgba(34, 197, 94, 0.95)', halo: 'rgba(34, 197, 94, 0.32)' }
+    };
+    const LASER_FADE_MS = 1400;
+
+    let laserState = {
+      active: false,
+      color: 'red',         // 'red' | 'green'
+      cursor: { x: -100, y: -100, visible: false },
+      isPointerDown: false,
+      isDragging: false,
+      startX: 0,
+      startY: 0,
+      strokeSeq: 0,
+      trailPoints: [],      // { x, y, t, strokeId, color }
+      rafId: null
+    };
+
+    // 螢幕畫筆狀態
+    const PEN_MAX_HISTORY = 30;
+    const PEN_WIDTH_MAP = {
+      pen:         { sm: 3,  md: 6,  lg: 11 },
+      highlighter: { sm: 16, md: 26, lg: 38 },
+      arrow:       { sm: 3,  md: 6,  lg: 10 },
+      rect:        { sm: 3,  md: 5,  lg: 9  },
+      eraser:      { sm: 16, md: 28, lg: 44 },
+      text:        { sm: 16, md: 22, lg: 30 }
+    };
+
+    let penState = {
+      active: false,
+      tool: 'pen',
+      color: '#EF4444',
+      size: 'md',
+      isDrawing: false,
+      currentStroke: null,
+      strokes: [],
+      historyStack: [],
+      redoStack: [],
+      pendingTextPos: null,
+      isCapturing: false
+    };
+
+    // 深色校徽黑屏待機幕狀態
+    let blackoutState = {
+      active: false,
+      intervalId: null
+    };
+
     // 自訂確認對話框與 Toast 狀態
     let confirmDialogResolver = null;
     let toastTimeoutId = null;
 
-    // ==================== 初始範例資料（自動對應當週，本機展示用） ====================
+    // ==================== 初始範例資料（自動對應當週，含錯開建立時間） ====================
     function createDemoData() {
       const thisWeek = getCurrentSundayKey();
       const wkInfo = getWeekRangeInfo(thisWeek);
       const dayOfWeek = (offset) => formatYmd(addDaysToDate(wkInfo.sun, offset));
+      const baseTime = Date.now() - 1000 * 60 * 120;
+      const demoTime = (idx) => new Date(baseTime + idx * 10 * 60 * 1000).toISOString();
 
       return {
         config: {
@@ -1211,26 +1662,10 @@
             linkLabel: '',
             imageUrl: '',
             pinned: true,
-            updatedAt: new Date().toISOString()
+            updatedAt: demoTime(1)
           },
           {
             id: 'demo-2',
-            week: thisWeek,
-            dept: 'academic',
-            section: '教學組 #112',
-            priority: 'urgent',
-            audience: '全體教師',
-            title: '第二次定期評量命題卷與審題表繳交提醒',
-            content: '請命題教師於本週五 16:00 前將電子檔與雙向細目表上傳至雲端命題資料夾。\n審題完畢後，請紙本簽章交回教務處教學組以利統一印製。',
-            deadline: dayOfWeek(5),
-            linkUrl: 'https://forms.gle/exampleExamForm',
-            linkLabel: '填寫命題繳交確認表',
-            imageUrl: '',
-            pinned: true,
-            updatedAt: new Date().toISOString()
-          },
-          {
-            id: 'demo-3',
             week: thisWeek,
             dept: 'academic',
             section: '資訊組 #115',
@@ -1243,7 +1678,23 @@
             linkLabel: '資訊設備線上報修單',
             imageUrl: '',
             pinned: false,
-            updatedAt: new Date().toISOString()
+            updatedAt: demoTime(2)
+          },
+          {
+            id: 'demo-3',
+            week: thisWeek,
+            dept: 'academic',
+            section: '教學組 #112',
+            priority: 'urgent',
+            audience: '全體教師',
+            title: '第二次定期評量命題卷與審題表繳交提醒',
+            content: '請命題教師於本週五 16:00 前將電子檔與雙向細目表上傳至雲端命題資料夾。\n審題完畢後，請紙本簽章交回教務處教學組以利統一印製。',
+            deadline: dayOfWeek(5),
+            linkUrl: 'https://forms.gle/exampleExamForm',
+            linkLabel: '填寫命題繳交確認表',
+            imageUrl: '',
+            pinned: true,
+            updatedAt: demoTime(3)
           },
           {
             id: 'demo-4',
@@ -1259,7 +1710,7 @@
             linkLabel: '',
             imageUrl: 'https://placehold.co/960x540/FFF7ED/C2410C?text=Campus+Evacuation+Route+Map+(Demo)',
             pinned: false,
-            updatedAt: new Date().toISOString()
+            updatedAt: demoTime(4)
           },
           {
             id: 'demo-5',
@@ -1275,7 +1726,7 @@
             linkLabel: '',
             imageUrl: '',
             pinned: false,
-            updatedAt: new Date().toISOString()
+            updatedAt: demoTime(5)
           },
           {
             id: 'demo-6',
@@ -1291,7 +1742,7 @@
             linkLabel: '預約篩選測驗電腦教室',
             imageUrl: '',
             pinned: false,
-            updatedAt: new Date().toISOString()
+            updatedAt: demoTime(6)
           },
           {
             id: 'demo-7',
@@ -1307,7 +1758,7 @@
             linkLabel: '全國教師在職進修網',
             imageUrl: '',
             pinned: false,
-            updatedAt: new Date().toISOString()
+            updatedAt: demoTime(7)
           },
           {
             id: 'demo-8',
@@ -1323,7 +1774,7 @@
             linkLabel: '',
             imageUrl: '',
             pinned: false,
-            updatedAt: new Date().toISOString()
+            updatedAt: demoTime(8)
           },
           {
             id: 'demo-9',
@@ -1339,7 +1790,7 @@
             linkLabel: '',
             imageUrl: '',
             pinned: false,
-            updatedAt: new Date().toISOString()
+            updatedAt: demoTime(9)
           }
         ]
       };
@@ -1366,6 +1817,12 @@
       state.gasUrl = (urlGas || storedGas || DEFAULT_GAS_URL || '').trim();
       state.savedPin = localStorage.getItem(STORAGE_KEYS.PIN) || '';
 
+      // 讀取使用者偏好的排序與簡報模式
+      const storedSort = localStorage.getItem(STORAGE_KEYS.SORT_MODE);
+      state.sortMode = VALID_SORT_MODES.includes(storedSort) ? storedSort : 'created_asc';
+      const storedPresMode = localStorage.getItem(STORAGE_KEYS.PRES_MODE);
+      presState.mode = storedPresMode === 'item' ? 'item' : 'dept';
+
       // 偵測唯讀檢視模式 (?view=readonly 或 ?readonly=1)
       state.readOnly = params.get('view') === 'readonly' || params.get('readonly') === '1';
       if (state.readOnly) {
@@ -1377,23 +1834,101 @@
       state.selectedWeek = getCurrentSundayKey();
 
       updateHeaderUI();
+      setSortMode(state.sortMode, false);
       setSearchScope('week', false);
       setViewMode('grid', false);
       renderAll();
+      initPenAnnotationSystem();
+      initLaserPointerSystem();
+
+      // 監聽簡報容器捲動以動態顯示／隱藏「下方尚有內容」提示膠囊
+      const presScrollEl = document.getElementById('presScrollContainer');
+      if (presScrollEl) {
+        presScrollEl.addEventListener('scroll', updatePresScrollHint);
+      }
+      window.addEventListener('resize', () => {
+        if (presState.open) updatePresScrollHint();
+      });
 
       if (state.gasUrl) {
         syncFromCloud(false);
       }
 
-      // 鍵盤快捷鍵
+      // 全站統一鍵盤快捷鍵（無衝突、輸入框打字時自動防誤觸）
       document.addEventListener('keydown', (e) => {
+        // Alt + D 快速開關螢幕畫筆
+        if (e.altKey && (e.key === 'd' || e.key === 'D')) {
+          e.preventDefault();
+          togglePenMode();
+          return;
+        }
+
+        // 若正在文字標註框內輸入
+        const penTextInput = document.getElementById('penTextInput');
+        if (document.activeElement === penTextInput) {
+          if (e.key === 'Enter' && !e.isComposing) {
+            e.preventDefault();
+            commitPenText();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            cancelPenText();
+          }
+          return;
+        }
+
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-        if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) {
           if (e.key === 'Escape') e.target.blur();
           return;
         }
 
+        // 若黑屏待機幕開啟中：按 B / . / Esc 立即恢復，同時攔截翻頁鍵避免在黑屏背後誤翻頁
+        if (blackoutState.active) {
+          if (
+            e.key === 'Escape' ||
+            (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'b' || e.key === 'B' || e.key === '.' || e.code === 'Period'))
+          ) {
+            e.preventDefault();
+            closeBlackoutMode();
+            return;
+          }
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'PageDown' || e.key === 'PageUp' || e.key === ' ') {
+            e.preventDefault();
+          }
+          return;
+        }
+
+        // B 鍵或 . 鍵快速開啟深色校徽黑屏待機幕（相容市售無線簡報筆黑屏鍵）
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'b' || e.key === 'B' || e.key === '.' || e.code === 'Period')) {
+          e.preventDefault();
+          openBlackoutMode();
+          return;
+        }
+
+        // L 鍵快速開關虛擬雷射筆（未按 Ctrl/Meta/Alt）
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'l' || e.key === 'L')) {
+          e.preventDefault();
+          toggleLaserMode();
+          return;
+        }
+
+        // Esc 層級關閉順序：文字框 → 雷射筆 → 畫筆 → 海報燈箱 → QR/副視窗 → 放大視窗 / 簡報
         if (e.key === 'Escape') {
+          if (!document.getElementById('penTextEditor').classList.contains('hidden')) {
+            e.preventDefault();
+            cancelPenText();
+            return;
+          }
+          if (laserState.active) {
+            e.preventDefault();
+            closeLaserMode();
+            return;
+          }
+          if (penState.active) {
+            e.preventDefault();
+            closePenMode();
+            return;
+          }
           if (!document.getElementById('imageLightboxModal').classList.contains('hidden')) {
             e.preventDefault();
             closeImageLightbox();
@@ -1401,17 +1936,41 @@
           }
           for (const id of ['qrModal', 'carryOverModal', 'lineSummaryModal']) {
             if (!document.getElementById(id).classList.contains('hidden')) {
+              e.preventDefault();
               closeModal(id);
               return;
             }
           }
-        }
-
-        if (spotlightState.open) {
-          if (e.key === 'Escape') {
+          if (spotlightState.open) {
             e.preventDefault();
             closeSpotlight();
-          } else if (spotlightState.type === 'announcement' && (e.key === 'ArrowRight' || e.key === 'PageDown')) {
+            return;
+          }
+          if (presState.open) {
+            e.preventDefault();
+            closePresentationMode();
+            return;
+          }
+          return;
+        }
+
+        // 畫筆復原 / 重做
+        if (penState.active) {
+          if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
+            e.preventDefault();
+            undoPen();
+            return;
+          }
+          if ((e.ctrlKey || e.metaKey) && ((e.key === 'y' || e.key === 'Y') || (e.shiftKey && (e.key === 'z' || e.key === 'Z')))) {
+            e.preventDefault();
+            redoPen();
+            return;
+          }
+        }
+
+        // 單則放大視窗快捷鍵
+        if (spotlightState.open) {
+          if (spotlightState.type === 'announcement' && (e.key === 'ArrowRight' || e.key === 'PageDown')) {
             e.preventDefault();
             stepSpotlight(1);
           } else if (spotlightState.type === 'announcement' && (e.key === 'ArrowLeft' || e.key === 'PageUp')) {
@@ -1427,16 +1986,14 @@
           return;
         }
 
+        // 簡報投影模式快捷鍵（完整相容羅技／2.4G 無線簡報筆：ArrowRight / PageDown / Space 與 ArrowLeft / PageUp）
         if (presState.open) {
-          if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
             e.preventDefault();
             stepPresentation(1);
           } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
             e.preventDefault();
             stepPresentation(-1);
-          } else if (e.key === 'Escape') {
-            e.preventDefault();
-            closePresentationMode();
           }
         }
       });
@@ -1478,6 +2035,1011 @@
         workshops: state.workshops,
         announcements: state.announcements
       }));
+    }
+
+    // ==================== 深色校徽黑屏待機幕（B / . 鍵＋即時大時鐘） ====================
+    function fallbackBlackoutLogo(imgEl) {
+      if (!imgEl) return;
+      imgEl.classList.add('hidden');
+      const wrap = document.getElementById('blackoutLogoWrap');
+      const fallback = document.getElementById('blackoutLogoFallback');
+      if (wrap) {
+        wrap.className = 'w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-slate-900/90 border border-slate-700/80 shadow-[0_0_40px_rgba(148,163,184,0.12)] flex items-center justify-center overflow-hidden';
+      }
+      if (fallback) {
+        fallback.classList.remove('hidden');
+      }
+    }
+
+    function updateBlackoutClock() {
+      const now = new Date();
+      const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      const hmEl = document.getElementById('blackoutClockHm');
+      const secEl = document.getElementById('blackoutClockSec');
+      const dateEl = document.getElementById('blackoutDateText');
+      if (hmEl) hmEl.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+      if (secEl) secEl.textContent = `:${pad2(now.getSeconds())}`;
+      if (dateEl) {
+        dateEl.textContent = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 ${weekdays[now.getDay()]}`;
+      }
+    }
+
+    function toggleBlackoutMode() {
+      if (blackoutState.active) {
+        closeBlackoutMode();
+      } else {
+        openBlackoutMode();
+      }
+    }
+
+    function openBlackoutMode() {
+      const overlay = document.getElementById('blackoutOverlay');
+      if (!overlay) return;
+
+      blackoutState.active = true;
+      const schoolEl = document.getElementById('blackoutSchoolName');
+      const subEl = document.getElementById('blackoutSubtitle');
+      if (schoolEl) schoolEl.textContent = state.config.schoolName || '○○國民中小學';
+      if (subEl) subEl.textContent = `教師晨會進行中 · ${getSelectedWeekLabel(true)}`;
+
+      updateBlackoutClock();
+      if (blackoutState.intervalId) clearInterval(blackoutState.intervalId);
+      blackoutState.intervalId = setInterval(updateBlackoutClock, 1000);
+
+      overlay.classList.remove('hidden');
+      overlay.classList.remove('blackout-enter');
+      void overlay.offsetWidth;
+      overlay.classList.add('blackout-enter');
+    }
+
+    function closeBlackoutMode() {
+      if (!blackoutState.active) return;
+      blackoutState.active = false;
+      if (blackoutState.intervalId) {
+        clearInterval(blackoutState.intervalId);
+        blackoutState.intervalId = null;
+      }
+      const overlay = document.getElementById('blackoutOverlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+      }
+    }
+
+    // ==================== 虛擬雷射筆（發光光點＋自動淡出軌跡）引擎 ====================
+    function initLaserPointerSystem() {
+      resizeLaserCanvas();
+      window.addEventListener('resize', resizeLaserCanvas);
+
+      // 全域非侵入式監聽：pointer-events-none 確保不阻擋任何按鈕或超連結點擊
+      window.addEventListener('pointermove', (e) => {
+        if (!laserState.active) return;
+        const x = e.clientX;
+        const y = e.clientY;
+        laserState.cursor = { x, y, visible: true };
+
+        if (laserState.isPointerDown) {
+          const dist = Math.hypot(x - laserState.startX, y - laserState.startY);
+          if (!laserState.isDragging && dist > 6) {
+            laserState.isDragging = true;
+            document.body.classList.add('laser-dragging');
+            laserState.trailPoints.push({
+              x: laserState.startX,
+              y: laserState.startY,
+              t: performance.now(),
+              strokeId: laserState.strokeSeq,
+              color: laserState.color
+            });
+          }
+          if (laserState.isDragging) {
+            const last = laserState.trailPoints[laserState.trailPoints.length - 1];
+            if (!last || last.strokeId !== laserState.strokeSeq || Math.hypot(x - last.x, y - last.y) >= 2.5) {
+              laserState.trailPoints.push({
+                x,
+                y,
+                t: performance.now(),
+                strokeId: laserState.strokeSeq,
+                color: laserState.color
+              });
+            }
+          }
+        }
+        ensureLaserLoop();
+      }, { passive: true });
+
+      window.addEventListener('pointerdown', (e) => {
+        if (!laserState.active) return;
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+        const capsule = document.getElementById('laserCapsule');
+        if (capsule && capsule.contains(e.target)) return;
+
+        laserState.isPointerDown = true;
+        laserState.isDragging = false;
+        laserState.startX = e.clientX;
+        laserState.startY = e.clientY;
+        laserState.strokeSeq++;
+        laserState.cursor = { x: e.clientX, y: e.clientY, visible: true };
+        ensureLaserLoop();
+      }, { passive: true });
+
+      const stopLaserDrag = () => {
+        if (!laserState.isPointerDown) return;
+        laserState.isPointerDown = false;
+        laserState.isDragging = false;
+        document.body.classList.remove('laser-dragging');
+      };
+
+      window.addEventListener('pointerup', stopLaserDrag, { passive: true });
+      window.addEventListener('pointercancel', stopLaserDrag, { passive: true });
+      document.addEventListener('mouseleave', () => {
+        laserState.cursor.visible = false;
+      });
+
+      updateLaserUI();
+    }
+
+    function resizeLaserCanvas() {
+      const canvas = document.getElementById('laserCanvas');
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+    }
+
+    function toggleLaserMode() {
+      if (laserState.active) {
+        closeLaserMode();
+      } else {
+        openLaserMode();
+      }
+    }
+
+    function openLaserMode() {
+      // 與螢幕畫筆互斥防呆：若畫筆正在繪圖中，自動切為「穿透」保留既有筆跡，不打架
+      if (penState.active && penState.tool !== 'cursor') {
+        setPenTool('cursor');
+      }
+
+      laserState.active = true;
+      const canvas = document.getElementById('laserCanvas');
+      const capsule = document.getElementById('laserCapsule');
+      canvas.classList.remove('hidden');
+      capsule.classList.remove('hidden');
+      resizeLaserCanvas();
+      updateLaserUI();
+      ensureLaserLoop();
+      showToast('已開啟虛擬雷射筆（按住拖曳可劃圈並自動淡出，按 L 或 Esc 關閉）', 'info');
+    }
+
+    function closeLaserMode() {
+      laserState.active = false;
+      laserState.isPointerDown = false;
+      laserState.isDragging = false;
+      laserState.cursor.visible = false;
+      document.body.classList.remove('laser-dragging');
+
+      const capsule = document.getElementById('laserCapsule');
+      if (capsule) capsule.classList.add('hidden');
+      updateLaserUI();
+
+      // 若無殘影則立即隱藏畫布
+      if (laserState.trailPoints.length === 0) {
+        const canvas = document.getElementById('laserCanvas');
+        if (canvas) canvas.classList.add('hidden');
+      }
+    }
+
+    function setLaserColor(colorKey) {
+      laserState.color = colorKey === 'green' ? 'green' : 'red';
+      updateLaserUI();
+    }
+
+    function updateLaserUI() {
+      const headerBtn = document.getElementById('btnHeaderLaser');
+      const presBtn = document.getElementById('btnPresLaser');
+      const redBtn = document.getElementById('btnLaserRed');
+      const greenBtn = document.getElementById('btnLaserGreen');
+
+      if (headerBtn) {
+        if (laserState.active) {
+          headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white bg-amber-600 border border-amber-600 hover:bg-amber-700 shadow-sm transition';
+        } else {
+          headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200/80 hover:bg-amber-100 transition';
+        }
+      }
+
+      if (presBtn) {
+        if (laserState.active) {
+          presBtn.className = 'px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 border border-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition inline-flex items-center gap-1.5 shadow-sm';
+        } else {
+          presBtn.className = 'px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5';
+        }
+      }
+
+      if (redBtn && greenBtn) {
+        if (laserState.color === 'red') {
+          redBtn.className = 'w-5 h-5 rounded-full bg-red-500 border-2 border-white shadow-[0_0_8px_rgba(239,68,68,0.9)] scale-110 transition';
+          greenBtn.className = 'w-5 h-5 rounded-full bg-emerald-400 border-2 border-transparent opacity-65 hover:opacity-100 hover:scale-110 transition';
+        } else {
+          redBtn.className = 'w-5 h-5 rounded-full bg-red-500 border-2 border-transparent opacity-65 hover:opacity-100 hover:scale-110 transition';
+          greenBtn.className = 'w-5 h-5 rounded-full bg-emerald-400 border-2 border-white shadow-[0_0_8px_rgba(34,197,94,0.9)] scale-110 transition';
+        }
+      }
+    }
+
+    function ensureLaserLoop() {
+      if (laserState.rafId !== null) return;
+      laserState.rafId = requestAnimationFrame(renderLaserLoop);
+    }
+
+    function renderLaserLoop() {
+      laserState.rafId = null;
+      const canvas = document.getElementById('laserCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const now = performance.now();
+
+      // 過濾超過淡出時間的舊軌跡點
+      if (laserState.trailPoints.length > 0) {
+        laserState.trailPoints = laserState.trailPoints.filter(p => (now - p.t) < LASER_FADE_MS);
+      }
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.scale(dpr, dpr);
+
+      // 1. 繪製自動淡出雷射軌跡
+      if (laserState.trailPoints.length > 1) {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let i = 1; i < laserState.trailPoints.length; i++) {
+          const p0 = laserState.trailPoints[i - 1];
+          const p1 = laserState.trailPoints[i];
+          if (p0.strokeId !== p1.strokeId) continue;
+
+          const age = now - p1.t;
+          const alpha = Math.max(0, Math.min(1, 1 - age / LASER_FADE_MS));
+          if (alpha <= 0.01) continue;
+
+          const theme = LASER_THEMES[p1.color] || LASER_THEMES.red;
+
+          // 外層光暈
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.85;
+          ctx.strokeStyle = theme.main;
+          ctx.lineWidth = 6.5 * (0.45 + 0.55 * alpha);
+          ctx.shadowColor = theme.glow;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+
+          // 內層高亮度白核心
+          ctx.globalAlpha = alpha * 0.95;
+          ctx.strokeStyle = theme.core;
+          ctx.lineWidth = 2.2 * (0.4 + 0.6 * alpha);
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 2. 繪製跟隨游標的發光雷射光點
+      if (laserState.active && laserState.cursor.visible) {
+        const { x, y } = laserState.cursor;
+        const theme = LASER_THEMES[laserState.color] || LASER_THEMES.red;
+
+        // 柔和擴散光暈
+        const grad = ctx.createRadialGradient(x, y, 2, x, y, 22);
+        grad.addColorStop(0, theme.glow);
+        grad.addColorStop(0.38, theme.halo);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 實心彩色光點
+        ctx.save();
+        ctx.shadowColor = theme.glow;
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = theme.main;
+        ctx.beginPath();
+        ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 中心亮白核心
+        ctx.fillStyle = theme.core;
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // 若雷射筆開啟中或尚有軌跡淡出，持續動畫迴圈；否則停止以節省效能
+      if (laserState.active || laserState.trailPoints.length > 0) {
+        laserState.rafId = requestAnimationFrame(renderLaserLoop);
+      } else {
+        canvas.classList.add('hidden');
+      }
+    }
+
+    // ==================== 螢幕畫筆劃記與雙模式截圖引擎 ====================
+    function initPenAnnotationSystem() {
+      const canvas = document.getElementById('penCanvas');
+      resizePenCanvas();
+      window.addEventListener('resize', resizePenCanvas);
+
+      canvas.addEventListener('pointerdown', handlePenPointerDown);
+      canvas.addEventListener('pointermove', handlePenPointerMove);
+      canvas.addEventListener('pointerup', handlePenPointerUp);
+      canvas.addEventListener('pointercancel', handlePenPointerUp);
+
+      initPenToolbarDrag();
+      updatePenToolbarUI();
+    }
+
+    function resizePenCanvas() {
+      const canvas = document.getElementById('penCanvas');
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      redrawPenCanvas();
+    }
+
+    function togglePenMode() {
+      if (penState.active) {
+        closePenMode();
+      } else {
+        openPenMode();
+      }
+    }
+
+    function openPenMode() {
+      // 開啟螢幕畫筆繪圖時自動關閉虛擬雷射筆，避免雙游標打架
+      if (laserState.active) {
+        closeLaserMode();
+      }
+      penState.active = true;
+      if (penState.tool === 'cursor') penState.tool = 'pen';
+      const canvas = document.getElementById('penCanvas');
+      const toolbar = document.getElementById('penToolbar');
+      canvas.classList.remove('hidden');
+      toolbar.classList.remove('hidden');
+      resizePenCanvas();
+      updatePenToolbarUI();
+      showToast('已開啟螢幕畫筆（點「穿透」可捲動網頁，按 Esc 結束）', 'info');
+    }
+
+    function closePenMode() {
+      cancelPenText();
+      penState.active = false;
+      penState.isDrawing = false;
+      penState.currentStroke = null;
+      const canvas = document.getElementById('penCanvas');
+      const toolbar = document.getElementById('penToolbar');
+      canvas.classList.add('hidden');
+      canvas.classList.add('pointer-events-none');
+      toolbar.classList.add('hidden');
+      updatePenToolbarUI();
+    }
+
+    function setPenTool(tool) {
+      cancelPenText();
+      penState.tool = tool;
+      if (tool !== 'cursor' && laserState.active) {
+        closeLaserMode();
+      }
+      updatePenToolbarUI();
+    }
+
+    function setPenColor(color) {
+      penState.color = color;
+      if (penState.tool === 'eraser' || penState.tool === 'cursor') {
+        penState.tool = 'pen';
+        if (laserState.active) closeLaserMode();
+      }
+      updatePenToolbarUI();
+    }
+
+    function setPenSize(size) {
+      penState.size = size;
+      updatePenToolbarUI();
+    }
+
+    function updatePenToolbarUI() {
+      const canvas = document.getElementById('penCanvas');
+      const headerBtn = document.getElementById('btnHeaderPen');
+
+      if (headerBtn) {
+        if (penState.active) {
+          headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-white bg-rose-600 border border-rose-600 hover:bg-rose-700 shadow-sm transition';
+        } else {
+          headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-rose-700 bg-rose-50 border border-rose-200/80 hover:bg-rose-100 transition';
+        }
+      }
+
+      if (canvas && penState.active) {
+        canvas.classList.remove('pen-cursor-draw', 'pen-cursor-text', 'pen-cursor-erase');
+        if (penState.tool === 'cursor') {
+          canvas.classList.add('pointer-events-none');
+          canvas.classList.remove('pointer-events-auto');
+        } else {
+          canvas.classList.remove('pointer-events-none');
+          canvas.classList.add('pointer-events-auto');
+          if (penState.tool === 'text') canvas.classList.add('pen-cursor-text');
+          else if (penState.tool === 'eraser') canvas.classList.add('pen-cursor-erase');
+          else canvas.classList.add('pen-cursor-draw');
+        }
+      }
+
+      document.querySelectorAll('.pen-tool-btn').forEach(btn => {
+        const t = btn.getAttribute('data-pen-tool');
+        if (t === penState.tool) {
+          btn.className = 'pen-tool-btn px-2.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition bg-white text-slate-900 shadow-sm';
+        } else {
+          btn.className = 'pen-tool-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition text-slate-300 hover:text-white hover:bg-slate-800';
+        }
+      });
+
+      document.querySelectorAll('.pen-color-btn').forEach(btn => {
+        const c = btn.getAttribute('data-pen-color');
+        if (c === penState.color) {
+          btn.classList.add('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-slate-900', 'scale-110');
+        } else {
+          btn.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-slate-900', 'scale-110');
+        }
+      });
+
+      document.querySelectorAll('.pen-size-btn').forEach(btn => {
+        const s = btn.getAttribute('data-pen-size');
+        if (s === penState.size) {
+          btn.className = 'pen-size-btn px-2 py-1 rounded-lg text-[11px] font-bold transition bg-white text-slate-900 shadow-sm';
+        } else {
+          btn.className = 'pen-size-btn px-2 py-1 rounded-lg text-[11px] font-bold transition text-slate-400 hover:text-white';
+        }
+      });
+
+      const btnUndo = document.getElementById('btnPenUndo');
+      const btnRedo = document.getElementById('btnPenRedo');
+      const btnClear = document.getElementById('btnPenClear');
+      if (btnUndo) btnUndo.disabled = penState.historyStack.length === 0;
+      if (btnRedo) btnRedo.disabled = penState.redoStack.length === 0;
+      if (btnClear) btnClear.disabled = penState.strokes.length === 0;
+    }
+
+    function pushPenHistorySnapshot() {
+      penState.historyStack.push(penState.strokes.slice());
+      if (penState.historyStack.length > PEN_MAX_HISTORY) {
+        penState.historyStack.shift();
+      }
+      penState.redoStack = [];
+    }
+
+    function undoPen() {
+      if (penState.historyStack.length === 0) return;
+      penState.redoStack.push(penState.strokes.slice());
+      penState.strokes = penState.historyStack.pop();
+      redrawPenCanvas();
+      updatePenToolbarUI();
+    }
+
+    function redoPen() {
+      if (penState.redoStack.length === 0) return;
+      penState.historyStack.push(penState.strokes.slice());
+      penState.strokes = penState.redoStack.pop();
+      redrawPenCanvas();
+      updatePenToolbarUI();
+    }
+
+    function clearPenCanvas(silent = false) {
+      cancelPenText();
+      if (silent) {
+        if (penState.strokes.length === 0 && penState.historyStack.length === 0) return;
+        penState.strokes = [];
+        penState.historyStack = [];
+        penState.redoStack = [];
+        penState.currentStroke = null;
+        penState.isDrawing = false;
+        redrawPenCanvas();
+        updatePenToolbarUI();
+        return;
+      }
+      if (penState.strokes.length === 0) return;
+      pushPenHistorySnapshot();
+      penState.strokes = [];
+      penState.currentStroke = null;
+      penState.isDrawing = false;
+      redrawPenCanvas();
+      updatePenToolbarUI();
+      showToast('已清除畫布筆跡（可按復原還原）', 'info');
+    }
+
+    function handlePenPointerDown(e) {
+      if (!penState.active || penState.tool === 'cursor') return;
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+
+      e.preventDefault();
+      const x = e.clientX;
+      const y = e.clientY;
+
+      if (penState.tool === 'text') {
+        openPenTextEditorAt(x, y);
+        return;
+      }
+
+      const canvas = document.getElementById('penCanvas');
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+      penState.isDrawing = true;
+      const width = (PEN_WIDTH_MAP[penState.tool] && PEN_WIDTH_MAP[penState.tool][penState.size]) || 5;
+
+      if (penState.tool === 'pen' || penState.tool === 'highlighter' || penState.tool === 'eraser') {
+        penState.currentStroke = {
+          type: penState.tool,
+          color: penState.color,
+          width,
+          points: [{ x, y }]
+        };
+      } else if (penState.tool === 'arrow' || penState.tool === 'rect') {
+        penState.currentStroke = {
+          type: penState.tool,
+          color: penState.color,
+          width,
+          x1: x,
+          y1: y,
+          x2: x,
+          y2: y
+        };
+      }
+      redrawPenCanvas();
+    }
+
+    function handlePenPointerMove(e) {
+      if (!penState.isDrawing || !penState.currentStroke) return;
+      e.preventDefault();
+      const x = e.clientX;
+      const y = e.clientY;
+
+      const s = penState.currentStroke;
+      if (s.points) {
+        const last = s.points[s.points.length - 1];
+        if (!last || Math.hypot(x - last.x, y - last.y) >= 1.5) {
+          s.points.push({ x, y });
+        }
+      } else {
+        s.x2 = x;
+        s.y2 = y;
+      }
+      redrawPenCanvas();
+    }
+
+    function handlePenPointerUp(e) {
+      if (!penState.isDrawing || !penState.currentStroke) return;
+      penState.isDrawing = false;
+      const s = penState.currentStroke;
+      penState.currentStroke = null;
+
+      let valid = true;
+      if ((s.type === 'arrow' || s.type === 'rect') && Math.hypot(s.x2 - s.x1, s.y2 - s.y1) < 6) {
+        valid = false;
+      }
+
+      if (valid) {
+        pushPenHistorySnapshot();
+        penState.strokes.push(s);
+      }
+      redrawPenCanvas();
+      updatePenToolbarUI();
+    }
+
+    function openPenTextEditorAt(x, y) {
+      penState.pendingTextPos = { x, y };
+      const box = document.getElementById('penTextEditor');
+      const input = document.getElementById('penTextInput');
+      input.value = '';
+      box.classList.remove('hidden');
+
+      const boxW = Math.min(300, window.innerWidth - 24);
+      const clampedX = Math.max(12, Math.min(x, window.innerWidth - boxW - 12));
+      const clampedY = Math.max(12, Math.min(y - 20, window.innerHeight - 120));
+      box.style.left = clampedX + 'px';
+      box.style.top = clampedY + 'px';
+      setTimeout(() => input.focus(), 20);
+    }
+
+    function commitPenText() {
+      const input = document.getElementById('penTextInput');
+      const text = (input.value || '').trim();
+      const pos = penState.pendingTextPos;
+      cancelPenText();
+      if (!text || !pos) return;
+
+      const fontSize = PEN_WIDTH_MAP.text[penState.size] || 22;
+      pushPenHistorySnapshot();
+      penState.strokes.push({
+        type: 'text',
+        x: pos.x,
+        y: pos.y,
+        text,
+        color: penState.color,
+        fontSize
+      });
+      redrawPenCanvas();
+      updatePenToolbarUI();
+    }
+
+    function cancelPenText() {
+      penState.pendingTextPos = null;
+      const box = document.getElementById('penTextEditor');
+      if (box) box.classList.add('hidden');
+    }
+
+    function redrawPenCanvas() {
+      const canvas = document.getElementById('penCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.scale(dpr, dpr);
+
+      for (let i = 0; i < penState.strokes.length; i++) {
+        drawSingleStroke(ctx, penState.strokes[i]);
+      }
+      if (penState.currentStroke) {
+        drawSingleStroke(ctx, penState.currentStroke);
+      }
+      ctx.restore();
+    }
+
+    function drawSingleStroke(ctx, s) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (s.type === 'pen' || s.type === 'highlighter' || s.type === 'eraser') {
+        if (!s.points || s.points.length === 0) {
+          ctx.restore();
+          return;
+        }
+        if (s.type === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.strokeStyle = 'rgba(0,0,0,1)';
+          ctx.fillStyle = 'rgba(0,0,0,1)';
+        } else if (s.type === 'highlighter') {
+          ctx.globalAlpha = 0.36;
+          ctx.strokeStyle = s.color;
+          ctx.fillStyle = s.color;
+        } else {
+          ctx.strokeStyle = s.color;
+          ctx.fillStyle = s.color;
+        }
+        ctx.lineWidth = s.width;
+
+        if (s.points.length === 1) {
+          ctx.beginPath();
+          ctx.arc(s.points[0].x, s.points[0].y, s.width / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(s.points[0].x, s.points[0].y);
+          for (let i = 1; i < s.points.length - 1; i++) {
+            const xc = (s.points[i].x + s.points[i + 1].x) / 2;
+            const yc = (s.points[i].y + s.points[i + 1].y) / 2;
+            ctx.quadraticCurveTo(s.points[i].x, s.points[i].y, xc, yc);
+          }
+          const last = s.points[s.points.length - 1];
+          ctx.lineTo(last.x, last.y);
+          ctx.stroke();
+        }
+      } else if (s.type === 'arrow') {
+        const dx = s.x2 - s.x1;
+        const dy = s.y2 - s.y1;
+        const angle = Math.atan2(dy, dx);
+        const headLen = Math.max(14, s.width * 3.2);
+
+        ctx.strokeStyle = s.color;
+        ctx.fillStyle = s.color;
+        ctx.lineWidth = s.width;
+
+        const endX = s.x2 - Math.cos(angle) * (headLen * 0.55);
+        const endY = s.y2 - Math.sin(angle) * (headLen * 0.55);
+        ctx.beginPath();
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(s.x2, s.y2);
+        ctx.lineTo(s.x2 - headLen * Math.cos(angle - Math.PI / 6), s.y2 - headLen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(s.x2 - headLen * Math.cos(angle + Math.PI / 6), s.y2 - headLen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+      } else if (s.type === 'rect') {
+        const rx = Math.min(s.x1, s.x2);
+        const ry = Math.min(s.y1, s.y2);
+        const rw = Math.abs(s.x2 - s.x1);
+        const rh = Math.abs(s.y2 - s.y1);
+        const rad = Math.min(8, rw / 4, rh / 4);
+
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.width;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(rx, ry, rw, rh, rad);
+        } else {
+          ctx.rect(rx, ry, rw, rh);
+        }
+        ctx.stroke();
+      } else if (s.type === 'text') {
+        const fontSize = s.fontSize || 22;
+        ctx.font = `700 ${fontSize}px "Noto Sans TC", sans-serif`;
+        ctx.textBaseline = 'middle';
+        const metrics = ctx.measureText(s.text);
+        const padX = Math.round(fontSize * 0.55);
+        const padY = Math.round(fontSize * 0.35);
+        const boxW = metrics.width + padX * 2;
+        const boxH = fontSize + padY * 2;
+        const bx = s.x - padX;
+        const by = s.y - boxH / 2;
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(bx, by, boxW, boxH, 10);
+        } else {
+          ctx.rect(bx, by, boxW, boxH);
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = s.color === '#FACC15' ? '#A16207' : s.color;
+        ctx.fillText(s.text, s.x, s.y + 1);
+      }
+
+      ctx.restore();
+    }
+
+    function initPenToolbarDrag() {
+      const toolbar = document.getElementById('penToolbar');
+      const handle = document.getElementById('penToolbarDragHandle');
+      if (!toolbar || !handle) return;
+
+      let dragging = false;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      handle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const rect = toolbar.getBoundingClientRect();
+        toolbar.style.left = rect.left + 'px';
+        toolbar.style.top = rect.top + 'px';
+        toolbar.style.bottom = 'auto';
+        toolbar.style.transform = 'none';
+
+        dragging = true;
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      handle.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const rect = toolbar.getBoundingClientRect();
+        const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+        const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+        const nextLeft = Math.max(8, Math.min(e.clientX - offsetX, maxLeft));
+        const nextTop = Math.max(8, Math.min(e.clientY - offsetY, maxTop));
+        toolbar.style.left = nextLeft + 'px';
+        toolbar.style.top = nextTop + 'px';
+      });
+
+      const stopDrag = () => { dragging = false; };
+      handle.addEventListener('pointerup', stopDrag);
+      handle.addEventListener('pointercancel', stopDrag);
+    }
+
+    function buildScreenshotFilename(suffix = '晨會劃記') {
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
+      const school = (state.config.schoolName || '晨會看板').replace(/[\\/:*?"<>|]/g, '');
+      return `${school}_${suffix}_${stamp}.png`;
+    }
+
+    function downloadCanvasAsPng(canvasEl, filename) {
+      if (typeof canvasEl.toBlob === 'function') {
+        canvasEl.toBlob((blob) => {
+          if (!blob) {
+            showToast('截圖檔案建立失敗，請改用「完整擷取」按鈕', 'error');
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }, 'image/png');
+      } else {
+        const a = document.createElement('a');
+        a.href = canvasEl.toDataURL('image/png');
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+    }
+
+    async function captureQuickScreenshot() {
+      if (penState.isCapturing) return;
+      if (typeof html2canvas === 'undefined') {
+        showToast('截圖元件尚未載入，請改用「完整擷取」按鈕', 'error');
+        return;
+      }
+
+      penState.isCapturing = true;
+      cancelPenText();
+      const toolbar = document.getElementById('penToolbar');
+      const capsule = document.getElementById('laserCapsule');
+      const toastBox = document.getElementById('toastContainer');
+      const penCanvas = document.getElementById('penCanvas');
+
+      toolbar.style.visibility = 'hidden';
+      if (capsule) capsule.style.visibility = 'hidden';
+      toastBox.style.visibility = 'hidden';
+
+      try {
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+        const lightboxEl = document.getElementById('imageLightboxModal');
+        const presEl = document.getElementById('presentationOverlay');
+        const spotEl = document.getElementById('spotlightModal');
+
+        let targetEl = document.body;
+        let opts = {
+          useCORS: true,
+          allowTaint: false,
+          backgroundColor: '#F8FAFC',
+          scale: Math.min(window.devicePixelRatio || 1, 2),
+          logging: false,
+          ignoreElements: (el) => el.id === 'penCanvas' || el.id === 'penToolbar' || el.id === 'penTextEditor' || el.id === 'toastContainer' || el.id === 'laserCanvas' || el.id === 'laserCapsule' || el.id === 'blackoutOverlay'
+        };
+
+        if (!lightboxEl.classList.contains('hidden')) {
+          targetEl = lightboxEl;
+          opts.backgroundColor = '#020617';
+        } else if (!presEl.classList.contains('hidden')) {
+          targetEl = presEl;
+        } else if (!spotEl.classList.contains('hidden')) {
+          targetEl = spotEl;
+          opts.backgroundColor = '#1E293B';
+        } else {
+          opts.x = window.scrollX;
+          opts.y = window.scrollY;
+          opts.width = window.innerWidth;
+          opts.height = window.innerHeight;
+          opts.windowWidth = window.innerWidth;
+          opts.windowHeight = window.innerHeight;
+        }
+
+        const baseCanvas = await html2canvas(targetEl, opts);
+
+        const finalCanvas = document.createElement('canvas');
+        finalCanvas.width = baseCanvas.width;
+        finalCanvas.height = baseCanvas.height;
+        const ctx = finalCanvas.getContext('2d');
+        ctx.drawImage(baseCanvas, 0, 0);
+        if (penCanvas && penState.strokes.length > 0) {
+          ctx.drawImage(penCanvas, 0, 0, finalCanvas.width, finalCanvas.height);
+        }
+
+        downloadCanvasAsPng(finalCanvas, buildScreenshotFilename('晨會劃記'));
+        toolbar.style.visibility = '';
+        if (capsule) capsule.style.visibility = '';
+        toastBox.style.visibility = '';
+        showToast('已下載劃記截圖 (.png)！若含雲端海報未顯示請點「完整擷取」', 'success');
+      } catch (err) {
+        console.error('一鍵截圖失敗:', err);
+        toolbar.style.visibility = '';
+        if (capsule) capsule.style.visibility = '';
+        toastBox.style.visibility = '';
+        showToast('遇到外部圖片安全限制，請改點旁邊的「完整擷取」按鈕', 'error');
+      } finally {
+        toolbar.style.visibility = '';
+        if (capsule) capsule.style.visibility = '';
+        toastBox.style.visibility = '';
+        penState.isCapturing = false;
+      }
+    }
+
+    async function captureNativeScreen() {
+      if (penState.isCapturing) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        showToast('此瀏覽器或裝置不支援原生畫面擷取，請使用「截圖下載」', 'error');
+        return;
+      }
+
+      penState.isCapturing = true;
+      cancelPenText();
+      const toolbar = document.getElementById('penToolbar');
+      const capsule = document.getElementById('laserCapsule');
+      const toastBox = document.getElementById('toastContainer');
+      let stream = null;
+
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: 'never' },
+          audio: false,
+          preferCurrentTab: true,
+          selfBrowserSurface: 'include'
+        });
+
+        toolbar.style.visibility = 'hidden';
+        if (capsule) capsule.style.visibility = 'hidden';
+        toastBox.style.visibility = 'hidden';
+
+        const video = document.createElement('video');
+        video.srcObject = stream;
+        video.muted = true;
+        await video.play();
+
+        await new Promise(resolve => setTimeout(resolve, 260));
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = video.videoWidth || window.innerWidth;
+        outCanvas.height = video.videoHeight || window.innerHeight;
+        const ctx = outCanvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, outCanvas.width, outCanvas.height);
+
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+
+        toolbar.style.visibility = '';
+        if (capsule) capsule.style.visibility = '';
+        toastBox.style.visibility = '';
+        downloadCanvasAsPng(outCanvas, buildScreenshotFilename('完整畫面擷取'));
+        showToast('已完成完整畫面擷取並下載 PNG！', 'success');
+      } catch (err) {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        toolbar.style.visibility = '';
+        if (capsule) capsule.style.visibility = '';
+        toastBox.style.visibility = '';
+        if (err && err.name === 'NotAllowedError') {
+          showToast('已取消畫面擷取', 'info');
+        } else {
+          console.error('原生畫面擷取失敗:', err);
+          showToast('無法啟動完整畫面擷取，請確認瀏覽器權限或改用「截圖下載」', 'error');
+        }
+      } finally {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        toolbar.style.visibility = '';
+        if (capsule) capsule.style.visibility = '';
+        toastBox.style.visibility = '';
+        penState.isCapturing = false;
+      }
     }
 
     // ==================== 全年度週次下拉選單控制 ====================
@@ -1525,6 +3087,7 @@
     function selectYear(yearVal) {
       const y = Number(yearVal);
       if (!y) return;
+      clearPenCanvas(true);
       const currentKey = getCurrentSundayKey();
       const currentInfo = getWeekRangeInfo(currentKey);
       if (y === currentInfo.year) {
@@ -1540,12 +3103,14 @@
     function selectWeek(sundayKey) {
       const dt = parseYmd(sundayKey);
       if (!dt) return;
+      clearPenCanvas(true);
       state.selectedWeek = formatYmd(getSundayOfDate(dt));
       updateHeaderUI();
       renderAll();
     }
 
     function changeWeek(deltaWeeks) {
+      clearPenCanvas(true);
       const curSun = parseYmd(state.selectedWeek) || getSundayOfDate(new Date());
       const nextSun = addDaysToDate(curSun, deltaWeeks * 7);
       state.selectedWeek = formatYmd(nextSun);
@@ -1554,6 +3119,7 @@
     }
 
     function goToThisWeek() {
+      clearPenCanvas(true);
       state.selectedWeek = getCurrentSundayKey();
       updateHeaderUI();
       renderAll();
@@ -1678,14 +3244,7 @@
       const key = String(weekKey).trim();
       return state.announcements
         .filter(item => String(item.week || '').trim() === key)
-        .sort((a, b) => {
-          const pOrder = { urgent: 0, important: 1, normal: 2 };
-          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-          if ((pOrder[a.priority] ?? 2) !== (pOrder[b.priority] ?? 2)) {
-            return (pOrder[a.priority] ?? 2) - (pOrder[b.priority] ?? 2);
-          }
-          return (b.updatedAt || '').localeCompare(a.updatedAt || '');
-        });
+        .sort((a, b) => compareAnnouncements(a, b, state.sortMode));
     }
 
     function renderWeekMeta() {
@@ -1793,7 +3352,7 @@
       container.innerHTML = html;
     }
 
-    // ==================== 【功能 #3】全年度歷史搜尋與週次跳轉 ====================
+    // ==================== 【功能 #3】全年度歷史搜尋與週次跳轉（連動排序） ====================
     function setSearchScope(scope, shouldRender = true) {
       state.searchScope = scope === 'all' ? 'all' : 'week';
       const btnW = document.getElementById('btnScopeWeek');
@@ -1813,6 +3372,7 @@
       }
 
       if (shouldRender) {
+        clearPenCanvas(true);
         renderDeptFilterBar();
         renderBoard();
       }
@@ -1823,20 +3383,26 @@
         return getWeekAnnouncements();
       }
       return [...state.announcements].sort((a, b) => {
-        const wkDiff = String(b.week || '').localeCompare(String(a.week || ''));
-        if (wkDiff !== 0) return wkDiff;
-        const pOrder = { urgent: 0, important: 1, normal: 2 };
-        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-        if ((pOrder[a.priority] ?? 2) !== (pOrder[b.priority] ?? 2)) {
-          return (pOrder[a.priority] ?? 2) - (pOrder[b.priority] ?? 2);
+        if (state.sortMode === 'deadline_asc') {
+          const dlDiff = compareAnnouncements(a, b, 'deadline_asc');
+          if (dlDiff !== 0) return dlDiff;
+          return String(a.week || '').localeCompare(String(b.week || ''));
         }
-        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+        if (state.sortMode === 'created_asc') {
+          const wkDiff = String(a.week || '').localeCompare(String(b.week || ''));
+          if (wkDiff !== 0) return wkDiff;
+          return compareAnnouncements(a, b, 'created_asc');
+        }
+        const wkDiffDesc = String(b.week || '').localeCompare(String(a.week || ''));
+        if (wkDiffDesc !== 0) return wkDiffDesc;
+        return compareAnnouncements(a, b, state.sortMode);
       });
     }
 
     function jumpToAnnouncementWeek(weekKey) {
       const dt = parseYmd(weekKey);
       if (!dt) return;
+      clearPenCanvas(true);
       state.selectedWeek = formatYmd(getSundayOfDate(dt));
       state.searchScope = 'week';
       setSearchScope('week', false);
@@ -2493,6 +4059,8 @@
       }
       if (idx === -1) return;
 
+      clearPenCanvas(true);
+
       spotlightState.type = 'announcement';
       spotlightState.items = list;
       spotlightState.index = idx;
@@ -2510,6 +4078,8 @@
         return;
       }
 
+      clearPenCanvas(true);
+
       spotlightState.type = 'workshop';
       spotlightState.items = [];
       spotlightState.index = 0;
@@ -2521,6 +4091,7 @@
     }
 
     function closeSpotlight() {
+      clearPenCanvas(true);
       spotlightState.open = false;
       document.getElementById('spotlightModal').classList.add('hidden');
       if (!presState.open) {
@@ -2532,6 +4103,7 @@
       if (spotlightState.type !== 'announcement') return;
       const next = spotlightState.index + delta;
       if (next >= 0 && next < spotlightState.items.length) {
+        clearPenCanvas(true);
         spotlightState.index = next;
         renderSpotlight();
       }
@@ -2652,11 +4224,11 @@
               ` : ''}
             </div>
 
-            ${safeUrl ? renderSpotlightQrPanel('線上報名 / 簽到連結', safeUrl) : ''}
+            ${safeUrl ? renderSpotlightQrPanel('線上報名 / 簽到連結', safeUrl, 'spotlightQrBox') : ''}
           </div>
         `;
 
-        if (safeUrl) mountSpotlightQr(safeUrl);
+        if (safeUrl) mountEmbeddedQr('spotlightQrBox', safeUrl);
         return;
       }
 
@@ -2702,21 +4274,21 @@
             ${imgInfo ? renderPosterShowcase(item.title, item.imageUrl, imgInfo, 'max-h-[420px]') : ''}
           </div>
 
-          ${safeUrl ? renderSpotlightQrPanel(item.linkLabel || '相關附件 / 線上表單', safeUrl) : ''}
+          ${safeUrl ? renderSpotlightQrPanel(item.linkLabel || '相關附件 / 線上表單', safeUrl, 'spotlightQrBox') : ''}
         </div>
       `;
 
-      if (safeUrl) mountSpotlightQr(safeUrl);
+      if (safeUrl) mountEmbeddedQr('spotlightQrBox', safeUrl);
     }
 
-    function renderSpotlightQrPanel(label, safeUrl) {
+    function renderSpotlightQrPanel(label, safeUrl, boxId = 'spotlightQrBox') {
       return `
         <div class="lg:col-span-4 bg-slate-50 border border-slate-200/90 rounded-2xl p-5 flex flex-col items-center text-center space-y-3">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-semibold">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
             手機掃碼直接開啟
           </span>
-          <div id="spotlightQrBox" class="w-[208px] h-[208px] bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-center"></div>
+          <div id="${escapeAttr(boxId)}" class="w-[208px] h-[208px] bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-center"></div>
           <div class="space-y-1 w-full">
             <p class="text-sm font-bold text-slate-800">${escapeHtml(label)}</p>
             <p class="text-[11px] text-slate-400 break-all line-clamp-2">${escapeHtml(safeUrl)}</p>
@@ -2729,8 +4301,8 @@
       `;
     }
 
-    function mountSpotlightQr(url) {
-      const box = document.getElementById('spotlightQrBox');
+    function mountEmbeddedQr(boxId, url) {
+      const box = document.getElementById(boxId);
       if (!box) return;
       box.innerHTML = '';
       if (typeof QRCode !== 'undefined') {
@@ -2747,36 +4319,133 @@
       }
     }
 
-    // ==================== 簡報投影模式 ====================
-    function openPresentationMode() {
-      if (spotlightState.open) closeSpotlight();
-
+    // ==================== 簡報投影雙模式（處室整頁智慧捲動 / 單則逐頁） ====================
+    function buildPresentationSlides() {
       const weekItems = getWeekAnnouncements();
       const activeDepts = DEPARTMENTS.filter(d => weekItems.some(i => i.dept === d.id));
-      const slides = activeDepts.length > 0 ? [...activeDepts] : [...DEPARTMENTS];
+      const deptOrder = activeDepts.length > 0 ? [...activeDepts] : [...DEPARTMENTS];
 
       const ws = state.workshops[state.selectedWeek];
-      if (ws && (ws.topic || ws.status === 'none')) {
-        slides.push({
-          id: '__workshop__',
-          name: '週三進修研習',
-          accent: '#0284C7',
-          hint: '教師專業成長研習宣達'
+      const hasWorkshop = Boolean(ws && (ws.topic || ws.status === 'none'));
+      const workshopDept = {
+        id: '__workshop__',
+        name: '週三進修研習',
+        accent: '#0284C7',
+        hint: '教師專業成長研習宣達'
+      };
+      if (hasWorkshop) {
+        deptOrder.push(workshopDept);
+      }
+
+      // 建立「單則逐頁」投影片清單（依處室順序與目前自訂排序展開）
+      const itemSlides = [];
+      activeDepts.forEach(dept => {
+        const list = weekItems.filter(i => i.dept === dept.id);
+        list.forEach((item, idx) => {
+          itemSlides.push({
+            type: 'item',
+            deptId: dept.id,
+            dept,
+            item,
+            indexInDept: idx + 1,
+            totalInDept: list.length
+          });
+        });
+      });
+
+      if (hasWorkshop) {
+        itemSlides.push({
+          type: 'workshop',
+          deptId: '__workshop__',
+          dept: workshopDept
         });
       }
 
-      presState.deptOrder = slides;
+      if (itemSlides.length === 0) {
+        itemSlides.push({
+          type: 'empty',
+          deptId: deptOrder[0].id,
+          dept: deptOrder[0]
+        });
+      }
+
+      presState.deptOrder = deptOrder;
+      presState.itemSlides = itemSlides;
+    }
+
+    function updatePresModeButtons() {
+      const btnDept = document.getElementById('btnPresModeDept');
+      const btnItem = document.getElementById('btnPresModeItem');
+      if (!btnDept || !btnItem) return;
+
+      const activeCls = 'px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm';
+      const idleCls = 'px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
+      btnDept.className = presState.mode === 'dept' ? activeCls : idleCls;
+      btnItem.className = presState.mode === 'item' ? activeCls : idleCls;
+    }
+
+    function setPresentationMode(mode) {
+      const nextMode = mode === 'item' ? 'item' : 'dept';
+      if (nextMode === presState.mode && presState.open) return;
+
+      const prevMode = presState.mode;
+      presState.mode = nextMode;
+      localStorage.setItem(STORAGE_KEYS.PRES_MODE, nextMode);
+      updatePresModeButtons();
+
+      if (!presState.open) return;
+
+      clearPenCanvas(true);
+
+      // 切換模式時自動對齊目前正在報告的處室，不需重頭翻找
+      if (prevMode === 'dept' && nextMode === 'item') {
+        const curDept = presState.deptOrder[presState.currentIndex];
+        if (curDept) {
+          const foundIdx = presState.itemSlides.findIndex(s => s.deptId === curDept.id);
+          presState.itemIndex = foundIdx >= 0 ? foundIdx : 0;
+        }
+      } else if (prevMode === 'item' && nextMode === 'dept') {
+        const curSlide = presState.itemSlides[presState.itemIndex];
+        if (curSlide) {
+          const foundIdx = presState.deptOrder.findIndex(d => d.id === curSlide.deptId);
+          presState.currentIndex = foundIdx >= 0 ? foundIdx : 0;
+        }
+      }
+
+      renderPresentationSlide();
+      const scrollEl = document.getElementById('presScrollContainer');
+      if (scrollEl) scrollEl.scrollTop = 0;
+
+      showToast(
+        nextMode === 'dept'
+          ? '已切換為「處室整頁模式」（支援簡報筆頁內智慧捲動）'
+          : '已切換為「單則逐頁模式」（一次聚焦單則並內嵌 QR Code）',
+        'info'
+      );
+    }
+
+    function openPresentationMode() {
+      if (spotlightState.open) closeSpotlight();
+      clearPenCanvas(true);
+
+      buildPresentationSlides();
       presState.currentIndex = 0;
+      presState.itemIndex = 0;
       presState.open = true;
 
       document.getElementById('presTitle').textContent =
         `${state.config.schoolName} · ${getSelectedWeekLabel(true)} 教師晨會`;
       document.getElementById('presentationOverlay').classList.remove('hidden');
       document.body.style.overflow = 'hidden';
+
+      updatePresModeButtons();
       renderPresentationSlide();
+      const scrollEl = document.getElementById('presScrollContainer');
+      if (scrollEl) scrollEl.scrollTop = 0;
     }
 
     function closePresentationMode() {
+      clearPenCanvas(true);
       presState.open = false;
       stopTimer();
       document.getElementById('presentationOverlay').classList.add('hidden');
@@ -2784,26 +4453,111 @@
     }
 
     function stepPresentation(delta) {
-      const next = presState.currentIndex + delta;
-      if (next >= 0 && next < presState.deptOrder.length) {
-        presState.currentIndex = next;
+      const scrollEl = document.getElementById('presScrollContainer');
+
+      // 模式 A：處室整頁模式 — 頁內智慧捲動（還沒到底先平滑捲動，到底再換下一個處室）
+      if (presState.mode === 'dept') {
+        if (scrollEl) {
+          const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
+          if (delta > 0 && maxScroll > 24 && scrollEl.scrollTop < maxScroll - 24) {
+            scrollEl.scrollBy({ top: Math.round(scrollEl.clientHeight * 0.75), behavior: 'smooth' });
+            return;
+          }
+          if (delta < 0 && scrollEl.scrollTop > 24) {
+            scrollEl.scrollBy({ top: -Math.round(scrollEl.clientHeight * 0.75), behavior: 'smooth' });
+            return;
+          }
+        }
+
+        const next = presState.currentIndex + delta;
+        if (next >= 0 && next < presState.deptOrder.length) {
+          clearPenCanvas(true);
+          presState.currentIndex = next;
+          renderPresentationSlide();
+          if (scrollEl) scrollEl.scrollTop = 0;
+        }
+        return;
+      }
+
+      // 模式 B：單則逐頁模式 — 嚴格一按一則切換
+      const nextItem = presState.itemIndex + delta;
+      if (nextItem >= 0 && nextItem < presState.itemSlides.length) {
+        clearPenCanvas(true);
+        presState.itemIndex = nextItem;
         renderPresentationSlide();
+        if (scrollEl) scrollEl.scrollTop = 0;
       }
     }
 
-    function jumpPresentation(index) {
-      presState.currentIndex = index;
-      renderPresentationSlide();
+    function jumpPresentation(deptIndex) {
+      const scrollEl = document.getElementById('presScrollContainer');
+      const targetDept = presState.deptOrder[deptIndex];
+      if (!targetDept) return;
+
+      if (presState.mode === 'dept') {
+        if (deptIndex !== presState.currentIndex) {
+          clearPenCanvas(true);
+        }
+        presState.currentIndex = deptIndex;
+        renderPresentationSlide();
+        if (scrollEl) scrollEl.scrollTop = 0;
+      } else {
+        const foundIdx = presState.itemSlides.findIndex(s => s.deptId === targetDept.id);
+        if (foundIdx >= 0) {
+          if (foundIdx !== presState.itemIndex) {
+            clearPenCanvas(true);
+          }
+          presState.itemIndex = foundIdx;
+          renderPresentationSlide();
+          if (scrollEl) scrollEl.scrollTop = 0;
+        }
+      }
+    }
+
+    function updatePresScrollHint() {
+      const hintEl = document.getElementById('presScrollHint');
+      const scrollEl = document.getElementById('presScrollContainer');
+      const nextTextEl = document.getElementById('presNextBtnText');
+      const prevTextEl = document.getElementById('presPrevBtnText');
+      if (!hintEl || !scrollEl) return;
+
+      if (!presState.open || presState.mode !== 'dept') {
+        hintEl.classList.add('hidden');
+        if (nextTextEl) nextTextEl.textContent = '下一則 (→)';
+        if (prevTextEl) prevTextEl.textContent = '上一則 (←)';
+        return;
+      }
+
+      const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
+      const hasMoreBelow = maxScroll > 24 && scrollEl.scrollTop < maxScroll - 24;
+      const hasMoreAbove = scrollEl.scrollTop > 24;
+
+      if (hasMoreBelow) {
+        hintEl.classList.remove('hidden');
+        if (nextTextEl) nextTextEl.textContent = '向下捲動 (→)';
+      } else {
+        hintEl.classList.add('hidden');
+        if (nextTextEl) nextTextEl.textContent = '下一處室 (→)';
+      }
+
+      if (prevTextEl) {
+        prevTextEl.textContent = hasMoreAbove ? '向上捲動 (←)' : '上一處室 (←)';
+      }
     }
 
     function renderPresentationSlide() {
       const weekItems = getWeekAnnouncements();
-      const currentDept = presState.deptOrder[presState.currentIndex];
-      const deptItems = weekItems.filter(i => i.dept === currentDept.id);
       const wkInfo = getWeekRangeInfo(state.selectedWeek);
+      const slideBox = document.getElementById('presSlideContent');
 
+      // 決定目前高亮的處室 ID
+      const activeDeptId = presState.mode === 'dept'
+        ? (presState.deptOrder[presState.currentIndex] && presState.deptOrder[presState.currentIndex].id)
+        : (presState.itemSlides[presState.itemIndex] && presState.itemSlides[presState.itemIndex].deptId);
+
+      // 渲染頂部處室順序切換列
       document.getElementById('presDeptTabs').innerHTML = presState.deptOrder.map((d, idx) => {
-        const isCurrent = idx === presState.currentIndex;
+        const isCurrent = d.id === activeDeptId;
         const cnt = d.id === '__workshop__' ? '研習' : weekItems.filter(i => i.dept === d.id).length;
         return `
           <button onclick="jumpPresentation(${idx})" class="shrink-0 px-4 py-1.5 rounded-xl text-sm font-bold transition flex items-center gap-2 border ${
@@ -2815,10 +4569,107 @@
         `;
       }).join('');
 
-      document.getElementById('presProgressText').textContent =
-        `第 ${presState.currentIndex + 1} / ${presState.deptOrder.length} 頁：${currentDept.name}`;
+      // ==================== 模式 B：單則逐頁模式 ====================
+      if (presState.mode === 'item') {
+        const slide = presState.itemSlides[presState.itemIndex];
+        if (!slide) return;
 
-      const slideBox = document.getElementById('presSlideContent');
+        const progressLabel = slide.type === 'item'
+          ? `第 ${presState.itemIndex + 1} / ${presState.itemSlides.length} 頁 · ${slide.dept.name}（${slide.indexInDept}/${slide.totalInDept}）`
+          : `第 ${presState.itemIndex + 1} / ${presState.itemSlides.length} 頁 · ${slide.dept.name}`;
+        document.getElementById('presProgressText').textContent = progressLabel;
+
+        if (slide.type === 'workshop') {
+          const ws = state.workshops[state.selectedWeek] || {};
+          const statusMeta = getWorkshopStatusMeta(ws.status || 'scheduled');
+          const safeUrl = sanitizeUrl(ws.linkUrl);
+          slideBox.innerHTML = `
+            <div class="flex items-center justify-between pb-4 border-b-2 border-sky-600">
+              <div class="flex items-center gap-3">
+                <span class="px-4 py-1.5 rounded-2xl text-xl font-bold text-white bg-sky-600 shadow-sm">週三進修研習專區</span>
+                <span class="px-3 py-1 rounded-full text-sm font-bold ${statusMeta.badgeCls}">${statusMeta.label}</span>
+              </div>
+              <span class="text-base font-semibold text-slate-500">${escapeHtml(wkInfo.fullRange)}</span>
+            </div>
+            <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-8">
+              <div class="${safeUrl ? 'grid grid-cols-1 lg:grid-cols-12 gap-7 items-start' : 'space-y-6'}">
+                <div class="${safeUrl ? 'lg:col-span-8' : ''} space-y-6">
+                  <h3 class="text-3xl sm:text-4xl font-bold text-slate-900 leading-snug">${escapeHtml(ws.topic || '本週無全校性研習（自主備課）')}</h3>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-lg text-slate-700 bg-sky-50/60 border border-sky-100 rounded-2xl p-5">
+                    <div><span class="text-slate-400 text-sm block">研習日期與時間</span><strong class="text-slate-900">${escapeHtml(ws.date || '—')} ${escapeHtml(ws.time || '')}</strong></div>
+                    <div><span class="text-slate-400 text-sm block">研習地點</span><strong class="text-slate-900">${escapeHtml(ws.location || '—')}</strong></div>
+                    <div><span class="text-slate-400 text-sm block">講座講師</span><strong class="text-slate-900">${escapeHtml(ws.speaker || '—')}</strong></div>
+                    <div><span class="text-slate-400 text-sm block">研習代碼 / 參加對象</span><strong class="text-sky-700 font-mono">${escapeHtml(ws.courseCode || '—')}</strong> <span class="text-base text-slate-600 ml-2">${escapeHtml(ws.target || '')}</span></div>
+                  </div>
+                  ${ws.notes ? `<p class="text-xl text-slate-700 leading-relaxed"><strong>備註：</strong>${escapeHtml(ws.notes)}</p>` : ''}
+                </div>
+                ${safeUrl ? renderSpotlightQrPanel('線上報名 / 簽到連結', safeUrl, 'presItemQrBox') : ''}
+              </div>
+            </div>
+          `;
+          if (safeUrl) mountEmbeddedQr('presItemQrBox', safeUrl);
+          requestAnimationFrame(updatePresScrollHint);
+          return;
+        }
+
+        if (slide.type === 'empty') {
+          slideBox.innerHTML = `
+            <div class="bg-white rounded-3xl border border-dashed border-slate-300 p-16 text-center space-y-2">
+              <p class="text-2xl font-bold text-slate-400">本週目前尚無任何處室報告事項</p>
+              <p class="text-sm text-slate-400">請關閉簡報後新增報告，或切換其他週次檢視</p>
+            </div>
+          `;
+          requestAnimationFrame(updatePresScrollHint);
+          return;
+        }
+
+        // 單則逐頁報告卡片（放大字體＋右側內嵌 QR Code）
+        const item = slide.item;
+        const dept = slide.dept;
+        const safeUrl = sanitizeUrl(item.linkUrl);
+        const imgInfo = parsePosterImage(item.imageUrl);
+
+        slideBox.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b-2" style="border-color:${dept.accent}">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="px-4 py-1.5 rounded-2xl text-xl font-bold text-white shadow-sm" style="background-color:${dept.accent}">${escapeHtml(dept.name)}</span>
+              <span class="px-3 py-1 rounded-xl text-sm font-bold" style="background-color:${dept.bgLight};color:${dept.textDark}">第 ${slide.indexInDept} / ${slide.totalInDept} 則</span>
+              ${item.section ? `<span class="text-base sm:text-lg font-semibold text-slate-600">${escapeHtml(item.section)}</span>` : ''}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${getPriorityBadge(item.priority, true)}
+              ${item.pinned ? '<span class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold bg-amber-50 text-amber-700 border border-amber-200">置頂</span>' : ''}
+              <span class="px-3 py-1 rounded-lg text-sm font-semibold bg-slate-200/70 text-slate-700">#${escapeHtml(item.audience || '全體教師')}</span>
+              ${formatDeadlineBadge(item.deadline, true)}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-7 sm:p-9">
+            <div class="${safeUrl ? 'grid grid-cols-1 lg:grid-cols-12 gap-7 items-start' : 'space-y-6'}">
+              <div class="${safeUrl ? 'lg:col-span-8' : ''} space-y-6">
+                <h3 class="text-3xl sm:text-4xl font-bold text-slate-900 leading-snug tracking-tight">
+                  ${escapeHtml(item.title)}
+                </h3>
+                <div class="text-xl sm:text-2xl text-slate-700 leading-relaxed space-y-3 pl-1">
+                  ${formatContentLines(item.content, true)}
+                </div>
+                ${imgInfo ? renderPosterShowcase(item.title, item.imageUrl, imgInfo, 'max-h-[480px]') : ''}
+              </div>
+              ${safeUrl ? renderSpotlightQrPanel(item.linkLabel || '相關附件 / 線上表單', safeUrl, 'presItemQrBox') : ''}
+            </div>
+          </div>
+        `;
+        if (safeUrl) mountEmbeddedQr('presItemQrBox', safeUrl);
+        requestAnimationFrame(updatePresScrollHint);
+        return;
+      }
+
+      // ==================== 模式 A：處室整頁模式（含頁內智慧捲動） ====================
+      const currentDept = presState.deptOrder[presState.currentIndex];
+      const deptItems = weekItems.filter(i => i.dept === currentDept.id);
+
+      document.getElementById('presProgressText').textContent =
+        `第 ${presState.currentIndex + 1} / ${presState.deptOrder.length} 頁：${currentDept.name}（處室整頁）`;
 
       if (currentDept.id === '__workshop__') {
         const ws = state.workshops[state.selectedWeek] || {};
@@ -2850,6 +4701,7 @@
             ` : ''}
           </div>
         `;
+        requestAnimationFrame(updatePresScrollHint);
         return;
       }
 
@@ -2869,6 +4721,7 @@
             <p class="text-2xl font-bold text-slate-400">本處室本週無報告事項</p>
           </div>
         `;
+        requestAnimationFrame(updatePresScrollHint);
         return;
       }
 
@@ -2902,6 +4755,12 @@
           </div>
         `;
       }).join('');
+
+      // 等圖片與版面完成計算後，即時更新「下方尚有內容」智慧捲動提示
+      requestAnimationFrame(() => {
+        updatePresScrollHint();
+        setTimeout(updatePresScrollHint, 250);
+      });
     }
 
     // ==================== 計時器控制 ====================
@@ -2910,7 +4769,7 @@
       const s = String(timerState.secondsLeft % 60).padStart(2, '0');
       const el = document.getElementById('timerDisplay');
       el.textContent = `${m}:${s}`;
-      el.className = 'font-mono text-base font-bold min-w-[52px] text-center ' + (
+      el.className = 'font-mono text-sm sm:text-base font-bold min-w-[48px] text-center ' + (
         timerState.secondsLeft === 0 ? 'text-rose-400 animate-pulse'
           : timerState.secondsLeft <= 30 ? 'text-amber-400'
           : 'text-emerald-400'
@@ -3149,7 +5008,6 @@
         `;
       }
 
-      // 拆開 HTML 結構標籤字串，避免預覽環境或解析器誤判為頁面結尾而截斷 <script>
       const tHeadOpen = '<' + 'head>';
       const tHeadClose = '<' + '/head>';
       const tBodyOpen = '<' + 'body>';
@@ -3401,7 +5259,7 @@ ${tHtmlClose}`;
         if (idx >= 0) {
           state.announcements[idx] = record;
         } else {
-          state.announcements.unshift(record);
+          state.announcements.push(record);
         }
         saveLocalData();
         renderAll();
@@ -3658,7 +5516,7 @@ ${tHtmlClose}`;
             </button>
           </div>
           <div onclick="openImageLightbox('${escapeAttr(title)}', '${escapeAttr(rawUrl)}')" class="bg-white rounded-xl border border-slate-200/80 p-2 flex items-center justify-center cursor-zoom-in overflow-hidden">
-            <img src="${escapeAttr(imgInfo.displayUrl)}" ${imgInfo.driveId ? `data-gdrive-id="${escapeAttr(imgInfo.driveId)}"` : ''} alt="${escapeAttr(title)}" onerror="handlePosterImgError(this)" class="${maxHeightClass} w-auto max-w-full object-contain rounded-lg" />
+            <img src="${escapeAttr(imgInfo.displayUrl)}" ${imgInfo.driveId ? `data-gdrive-id="${escapeAttr(imgInfo.driveId)}"` : ''} alt="${escapeAttr(title)}" onload="if(presState.open) updatePresScrollHint()" onerror="handlePosterImgError(this)" class="${maxHeightClass} w-auto max-w-full object-contain rounded-lg" />
             <div class="img-error-fallback hidden py-8 px-4 text-center space-y-2">
               <p class="text-sm font-semibold text-slate-600">圖片暫時無法載入顯示</p>
               <p class="text-xs text-slate-400">若為 Google 雲端硬碟圖片，請確認已開啟「知道連結的任何人可檢視」</p>
@@ -3707,6 +5565,8 @@ ${tHtmlClose}`;
       const imgInfo = parsePosterImage(rawUrl);
       if (!imgInfo) return;
 
+      clearPenCanvas(true);
+
       document.getElementById('lightboxTitle').textContent = title || '附圖檢視';
       document.getElementById('lightboxOpenRaw').href = imgInfo.rawUrl;
 
@@ -3727,6 +5587,7 @@ ${tHtmlClose}`;
     }
 
     function closeImageLightbox() {
+      clearPenCanvas(true);
       document.getElementById('imageLightboxModal').classList.add('hidden');
       if (!spotlightState.open && !presState.open) {
         document.body.style.overflow = '';
@@ -3735,7 +5596,6 @@ ${tHtmlClose}`;
 
     // ==================== 備份與通用工具函式 ====================
     function copyTextToClipboard(text, successMsg = '已複製到剪貼簿') {
-      // 優先使用相容性最高的 execCommand('copy')，避免 iFrame 預覽或非 HTTPS 環境受限
       const textarea = document.createElement('textarea');
       textarea.value = text;
       textarea.setAttribute('readonly', '');
@@ -3826,6 +5686,7 @@ ${tHtmlClose}`;
     }
 
     function selectDept(deptId) {
+      clearPenCanvas(true);
       state.selectedDept = deptId;
       renderDeptFilterBar();
       renderBoard();
@@ -3839,7 +5700,10 @@ ${tHtmlClose}`;
       const idleCls = 'text-slate-500 hover:text-slate-800';
       g.className = `px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1 ${mode === 'grid' ? activeCls : idleCls}`;
       l.className = `px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1 ${mode === 'list' ? activeCls : idleCls}`;
-      if (shouldRender) renderBoard();
+      if (shouldRender) {
+        clearPenCanvas(true);
+        renderBoard();
+      }
     }
 
     function closeModal(id) {
