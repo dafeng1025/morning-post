@@ -89,6 +89,37 @@
       display: none !important;
     }
 
+    /* 全站觀看密碼鎖：驗證中或鎖定中時完全隱藏主看板、頁首、頁尾與列印區，避免未通過驗證前閃現快取公告 */
+    body.auth-checking > header,
+    body.auth-checking > main,
+    body.auth-checking > footer,
+    body.auth-checking #printArea,
+    body.auth-locked > header,
+    body.auth-locked > main,
+    body.auth-locked > footer,
+    body.auth-locked #printArea {
+      display: none !important;
+    }
+
+    @keyframes authCardPop {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .auth-card-enter {
+      animation: authCardPop 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes authShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .auth-shake {
+      animation: authShake 0.34s ease-in-out;
+    }
+
     /* A4 列印 / PDF 會議紀錄專用樣式 */
     @media print {
       @page {
@@ -109,6 +140,12 @@
       #printArea {
         display: block !important;
       }
+      body.auth-checking #printArea,
+      body.auth-locked #printArea,
+      body.auth-checking #authGateOverlay,
+      body.auth-locked #authGateOverlay {
+        display: none !important;
+      }
       .print-break-inside-avoid {
         break-inside: avoid;
         page-break-inside: avoid;
@@ -116,7 +153,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col auth-checking">
 
   <!-- ==================== 頂部導覽列 Header ==================== -->
   <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90 shadow-sm">
@@ -149,6 +186,10 @@
               <span id="readonlyBadge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                 <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 唯讀閱覽模式
+              </span>
+              <span id="adminUnlockedBadge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                管理權限已解鎖
               </span>
             </div>
             <p id="headerDateInfo" class="text-xs text-slate-500 mt-0.5"></p>
@@ -281,6 +322,14 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
             </svg>
             <span>新增報告</span>
+          </button>
+
+          <!-- 鎖定 / 登出按鈕（啟用 viewPin 時顯示；一般模式與 ?view=readonly 唯讀模式皆可使用） -->
+          <button id="btnHeaderLock" onclick="lockAndLogout()" title="立即清除本機暫存密碼與快取資料，回到密碼鎖定畫面" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-700 bg-slate-100 border border-slate-200/90 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span class="hidden sm:inline">鎖定</span>
           </button>
         </div>
       </div>
@@ -447,7 +496,7 @@
   <!-- 頁尾 -->
   <footer class="no-print border-t border-slate-200/80 bg-white mt-8 py-4">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-      <p>教師晨會報告告示板 · 簡報輔助完整版（L 雷射筆｜B / . 黑屏待機｜Alt+D 螢幕畫筆｜處室整頁智慧捲動與單則逐頁）</p>
+      <p>教師晨會報告告示板 · 全站觀看密碼鎖＋簡報輔助完整版（L 雷射筆｜B / . 黑屏待機｜Alt+D 螢幕畫筆｜處室整頁智慧捲動與單則逐頁）</p>
       <p id="lastSyncText">尚未進行雲端同步</p>
     </div>
   </footer>
@@ -1027,6 +1076,18 @@
             <label class="block text-xs font-semibold text-slate-600 mb-1">本機暫存管理密碼（若試算表有設定編輯密碼才需填寫）</label>
             <input id="cfgSavedPin" type="password" placeholder="無密碼可留空" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:border-slate-500" />
           </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-700 inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                全站觀看密碼鎖（viewPin）狀態
+              </span>
+              <span id="cfgViewPinStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">未連線</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              請於 Google 試算表「<code class="bg-white px-1 rounded border border-slate-200">系統設定</code>」分頁的 <code class="bg-white px-1 rounded border border-slate-200">viewPin</code> 欄位填寫或修改觀看密碼（不寫入網頁原始碼，修改後立即生效；留空則解除鎖定）。行政組長在鎖定畫面直接輸入 <code class="bg-white px-1 rounded border border-slate-200">adminPin</code> 可一次解鎖並帶入編輯權限。
+            </p>
+          </div>
         </div>
 
         <div class="space-y-2.5 pt-4 border-t border-slate-100">
@@ -1041,7 +1102,7 @@
             </button>
           </div>
           <p class="text-xs text-slate-500 leading-relaxed">
-            將此網址分享給全校教師或放上學校官網首頁，開啟後會自動隱藏「新增、編輯、刪除、沿用與設定」按鈕（仍可切換排序、使用雷射筆、螢幕畫筆與截圖下載）。
+            將此網址分享給全校教師或放上學校官網首頁，開啟後會自動隱藏「新增、編輯、刪除、沿用與設定」按鈕（仍可切換排序、使用雷射筆、螢幕畫筆、截圖與頂部「鎖定」）。若試算表已設定 <code class="bg-slate-100 px-1 rounded">viewPin</code>，唯讀網址同樣會先通過校內密碼驗證才顯示內容。
           </p>
         </div>
 
@@ -1296,6 +1357,168 @@
     </p>
   </div>
 
+  <!-- ==================== 全螢幕校徽密碼鎖定頁（GAS 後端驗證通過前隱藏全站內容） ==================== -->
+  <div id="authGateOverlay" class="no-print fixed inset-0 z-[92] bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-50/70 flex items-center justify-center p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-label="校內觀看密碼驗證">
+    <!-- 背景柔光裝飾 -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden">
+      <div class="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-indigo-200/35 blur-3xl"></div>
+      <div class="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-sky-200/35 blur-3xl"></div>
+    </div>
+
+    <div id="authGateCard" class="auth-card-enter relative w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl shadow-slate-900/10 border border-slate-200/90 overflow-hidden my-auto">
+      <!-- 頂部簡約行政漸層色條 -->
+      <div class="h-1.5 w-full bg-gradient-to-r from-slate-900 via-indigo-600 to-sky-500"></div>
+
+      <div class="p-6 sm:p-8 space-y-6">
+        <!-- 校徽與學校識別 -->
+        <div class="flex flex-col items-center text-center space-y-3">
+          <div id="authLogoWrap" class="w-20 h-20 rounded-2xl bg-white border border-slate-200/90 shadow-sm flex items-center justify-center p-2 overflow-hidden">
+            <img
+              id="authSchoolLogo"
+              src="./school.png"
+              alt="學校校徽"
+              class="w-full h-full object-contain"
+              onerror="fallbackAuthLogo(this)"
+            />
+            <svg id="authLogoFallback" class="hidden w-9 h-9 text-white" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+
+          <div class="space-y-1">
+            <h2 id="authSchoolName" class="text-xl font-bold tracking-tight text-slate-900">
+              ○○國民中小學
+            </h2>
+            <p class="text-sm font-medium text-slate-500">
+              教師晨會報告告示板
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/90">
+              <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              校內師長限定存取
+            </span>
+            <span id="authReadonlyBadge" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              唯讀閱覽模式
+            </span>
+          </div>
+        </div>
+
+        <!-- 狀態 1：連線與權限檢查中 -->
+        <div id="authCheckingView" class="py-6 flex flex-col items-center justify-center text-center space-y-3">
+          <div class="w-9 h-9 rounded-full border-[3px] border-slate-200 border-t-indigo-600 animate-spin"></div>
+          <div class="space-y-0.5">
+            <p class="text-sm font-semibold text-slate-700">正在確認存取權限與雲端連線...</p>
+            <p class="text-xs text-slate-400">驗證完成前不會顯示任何校內公告內容</p>
+          </div>
+        </div>
+
+        <!-- 狀態 2：密碼輸入表單 -->
+        <form id="authLockForm" onsubmit="handleAuthUnlockSubmit(event)" class="hidden space-y-4">
+          <!-- 系統提示（如已鎖定、密碼已更換等） -->
+          <div id="authNoticeBox" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium leading-relaxed bg-amber-50 text-amber-800 border border-amber-200/90 flex items-start gap-2">
+            <svg class="w-4 h-4 shrink-0 mt-0.5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span id="authNoticeText"></span>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="authPinInput" class="block text-xs font-semibold text-slate-600">
+              請輸入校內觀看密碼
+            </label>
+            <div class="relative">
+              <span class="pointer-events-none absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+              </span>
+              <input
+                id="authPinInput"
+                type="password"
+                autocomplete="current-password"
+                placeholder="輸入觀看密碼（按 Enter 確認）"
+                class="w-full pl-10 pr-11 py-3 text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 transition"
+              />
+              <button
+                type="button"
+                id="btnToggleAuthPin"
+                onclick="toggleAuthPinVisibility()"
+                title="顯示 / 隱藏密碼"
+                aria-label="顯示密碼"
+                class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 transition"
+              >
+                <svg id="authEyeShow" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                <svg id="authEyeHide" class="hidden w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 錯誤提示 -->
+          <div id="authErrorBox" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0 text-rose-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span id="authErrorText">觀看密碼錯誤，請確認後再試</span>
+          </div>
+
+          <!-- 記住此裝置選項（選項 A：預設打勾） -->
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer hover:bg-slate-100/70 transition select-none">
+            <input
+              id="authRememberDevice"
+              type="checkbox"
+              checked
+              class="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+            />
+            <span class="text-xs leading-relaxed">
+              <strong class="block font-semibold text-slate-700">在此裝置記住觀看密碼（下次免重打）</strong>
+              <span class="text-slate-500">個人手機／電腦建議勾選；會議室公用電腦請取消勾選或離席按頂部「鎖定」。</span>
+            </span>
+          </label>
+
+          <!-- 送出解鎖按鈕 -->
+          <button
+            id="btnAuthUnlock"
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed shadow-sm transition flex items-center justify-center gap-2"
+          >
+            <svg id="authBtnLockIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
+            <span id="authBtnSpinner" class="hidden w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+            <span id="authBtnLabel">解鎖進入看板</span>
+          </button>
+
+          <!-- 行政組長貼心捷徑提示（非唯讀模式且系統有設 adminPin 時顯示） -->
+          <p id="authAdminHint" class="hidden text-[11px] text-center text-indigo-700 bg-indigo-50/80 border border-indigo-100 rounded-xl px-3 py-2 leading-relaxed">
+            💡 行政處室組長可直接輸入「管理密碼」，一次解鎖觀看並自動帶入編輯權限。
+          </p>
+
+          <p class="text-[11px] text-center text-slate-400 pt-1">
+            忘記密碼請洽學校教務處或資訊組確認
+          </p>
+        </form>
+
+        <!-- 狀態 3：雲端連線異常 -->
+        <div id="authErrorView" class="hidden py-3 space-y-4 text-center">
+          <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-left space-y-1.5">
+            <p class="text-xs font-bold text-rose-800 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-rose-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+              無法連線至雲端驗證服務
+            </p>
+            <p id="authConnectErrorMsg" class="text-xs text-rose-700 leading-relaxed">
+              請確認網路連線正常，並確認 Google Apps Script 部署之存取權限已設為「所有人」。
+            </p>
+          </div>
+          <div class="flex flex-col gap-2">
+            <button type="button" onclick="retryCloudAuth()" class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 shadow-sm transition">
+              重新連線驗證
+            </button>
+            <button id="btnAuthClearCustomGas" type="button" onclick="clearCustomGasAndEnterDemo()" class="hidden w-full py-2 px-4 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+              清除本機自訂 GAS 網址（切回展示模式）
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== Toast 提示 ==================== -->
   <div id="toastContainer" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 z-[95] pointer-events-none"></div>
 
@@ -1316,6 +1539,20 @@
       const fallback = document.getElementById('headerLogoFallback');
       if (container) {
         container.className = 'w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm';
+      }
+      if (fallback) {
+        fallback.classList.remove('hidden');
+      }
+    }
+
+    // 密碼鎖定頁校徽防破圖備援
+    function fallbackAuthLogo(imgEl) {
+      if (!imgEl) return;
+      imgEl.classList.add('hidden');
+      const wrap = document.getElementById('authLogoWrap');
+      const fallback = document.getElementById('authLogoFallback');
+      if (wrap) {
+        wrap.className = 'w-20 h-20 rounded-2xl bg-slate-900 text-white shadow-sm flex items-center justify-center overflow-hidden';
       }
       if (fallback) {
         fallback.classList.remove('hidden');
@@ -1348,6 +1585,9 @@
       DATA: 'school_assembly_yearly_data_v1',
       GAS_URL: 'school_assembly_gas_url_v1',
       PIN: 'school_assembly_pin_v1',
+      PIN_SESSION: 'school_assembly_pin_session_v1',
+      VIEW_PIN: 'school_assembly_view_pin_v1',
+      VIEW_PIN_SESSION: 'school_assembly_view_pin_session_v1',
       SORT_MODE: 'school_assembly_sort_mode_v1',
       PRES_MODE: 'school_assembly_pres_mode_v1'
     };
@@ -1511,7 +1751,8 @@
     let state = {
       config: {
         schoolName: '○○國民中小學',
-        requirePin: false
+        requirePin: false,
+        requireViewPin: false
       },
       weekMeta: {},
       workshops: {},
@@ -1524,6 +1765,11 @@
       viewMode: 'grid',
       gasUrl: '',
       savedPin: '',
+      activeViewPin: '',
+      rememberDevice: true,
+      viewUnlocked: false,
+      adminUnlockedByGate: false,
+      authGateMode: 'checking', // 'checking' | 'locked' | 'error' | 'unlocked'
       isSyncing: false,
       lastSync: null
     };
@@ -1620,7 +1866,8 @@
       return {
         config: {
           schoolName: '○○國民中小學',
-          requirePin: false
+          requirePin: false,
+          requireViewPin: false
         },
         weekMeta: {
           [thisWeek]: {
@@ -1796,6 +2043,495 @@
       };
     }
 
+    // ==================== 全站觀看密碼鎖（GAS 後端驗證＋防快取殘留） ====================
+    function isAuthGateBlocking() {
+      return state.authGateMode !== 'unlocked';
+    }
+
+    function getStoredViewPin() {
+      const sessPin = (sessionStorage.getItem(STORAGE_KEYS.VIEW_PIN_SESSION) || '').trim();
+      if (sessPin) return { pin: sessPin, remembered: false };
+      const localPin = (localStorage.getItem(STORAGE_KEYS.VIEW_PIN) || '').trim();
+      if (localPin) return { pin: localPin, remembered: true };
+      return { pin: '', remembered: true };
+    }
+
+    function getStoredAdminPin() {
+      const sessPin = (sessionStorage.getItem(STORAGE_KEYS.PIN_SESSION) || '').trim();
+      if (sessPin) return sessPin;
+      return (localStorage.getItem(STORAGE_KEYS.PIN) || '').trim();
+    }
+
+    function persistAuthCredentials({ viewPin = '', remember = true, adminGranted = false }) {
+      const cleanPin = String(viewPin || '').trim();
+      state.activeViewPin = cleanPin;
+      state.rememberDevice = Boolean(remember);
+
+      if (!cleanPin) {
+        localStorage.removeItem(STORAGE_KEYS.VIEW_PIN);
+        sessionStorage.removeItem(STORAGE_KEYS.VIEW_PIN_SESSION);
+        return;
+      }
+
+      if (remember) {
+        localStorage.setItem(STORAGE_KEYS.VIEW_PIN, cleanPin);
+        sessionStorage.removeItem(STORAGE_KEYS.VIEW_PIN_SESSION);
+        if (adminGranted) {
+          state.savedPin = cleanPin;
+          localStorage.setItem(STORAGE_KEYS.PIN, cleanPin);
+          sessionStorage.removeItem(STORAGE_KEYS.PIN_SESSION);
+        }
+      } else {
+        // 公用電腦（未勾選記住此裝置）：僅存於分頁 sessionStorage，絕不寫入 localStorage 與本機公告快取
+        sessionStorage.setItem(STORAGE_KEYS.VIEW_PIN_SESSION, cleanPin);
+        localStorage.removeItem(STORAGE_KEYS.VIEW_PIN);
+        localStorage.removeItem(STORAGE_KEYS.DATA);
+        localStorage.removeItem(STORAGE_KEYS.PIN);
+        if (adminGranted) {
+          state.savedPin = cleanPin;
+          sessionStorage.setItem(STORAGE_KEYS.PIN_SESSION, cleanPin);
+        }
+      }
+    }
+
+    function clearRenderedSensitiveDom() {
+      const idsToClear = ['boardContainer', 'urgentHighlightsList', 'weekMetaDisplay', 'workshopCardBody', 'printArea'];
+      idsToClear.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '';
+      });
+    }
+
+    function closeAllOverlaysForLock() {
+      if (blackoutState.active) closeBlackoutMode();
+      if (laserState.active) closeLaserMode();
+      if (penState.active) closePenMode();
+      clearPenCanvas(true);
+      if (spotlightState.open) closeSpotlight();
+      if (presState.open) closePresentationMode();
+
+      const lightbox = document.getElementById('imageLightboxModal');
+      if (lightbox && !lightbox.classList.contains('hidden')) {
+        closeImageLightbox();
+      }
+      closeExportMenu();
+
+      const modalIds = [
+        'announcementModal', 'weekMetaModal', 'workshopModal',
+        'settingsModal', 'carryOverModal', 'lineSummaryModal',
+        'qrModal', 'confirmDialogModal'
+      ];
+      modalIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+
+      if (confirmDialogResolver) {
+        const fn = confirmDialogResolver;
+        confirmDialogResolver = null;
+        fn({ confirmed: false, pin: '' });
+      }
+    }
+
+    function clearAllAuthAndCache() {
+      localStorage.removeItem(STORAGE_KEYS.VIEW_PIN);
+      sessionStorage.removeItem(STORAGE_KEYS.VIEW_PIN_SESSION);
+      localStorage.removeItem(STORAGE_KEYS.PIN);
+      sessionStorage.removeItem(STORAGE_KEYS.PIN_SESSION);
+      localStorage.removeItem(STORAGE_KEYS.DATA);
+
+      state.activeViewPin = '';
+      state.savedPin = '';
+      state.viewUnlocked = false;
+      state.adminUnlockedByGate = false;
+      state.announcements = [];
+      state.weekMeta = {};
+      state.workshops = {};
+      clearRenderedSensitiveDom();
+    }
+
+    function resetAuthPinInputVisibility() {
+      const input = document.getElementById('authPinInput');
+      const eyeShow = document.getElementById('authEyeShow');
+      const eyeHide = document.getElementById('authEyeHide');
+      const btn = document.getElementById('btnToggleAuthPin');
+      if (input) input.type = 'password';
+      if (eyeShow) eyeShow.classList.remove('hidden');
+      if (eyeHide) eyeHide.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-label', '顯示密碼');
+    }
+
+    function toggleAuthPinVisibility() {
+      const input = document.getElementById('authPinInput');
+      const eyeShow = document.getElementById('authEyeShow');
+      const eyeHide = document.getElementById('authEyeHide');
+      const btn = document.getElementById('btnToggleAuthPin');
+      if (!input) return;
+      const showPlain = input.type === 'password';
+      input.type = showPlain ? 'text' : 'password';
+      if (eyeShow) eyeShow.classList.toggle('hidden', showPlain);
+      if (eyeHide) eyeHide.classList.toggle('hidden', !showPlain);
+      if (btn) btn.setAttribute('aria-label', showPlain ? '隱藏密碼' : '顯示密碼');
+      input.focus();
+    }
+
+    function setAuthUnlockLoading(isLoading) {
+      const btn = document.getElementById('btnAuthUnlock');
+      const lockIcon = document.getElementById('authBtnLockIcon');
+      const spinner = document.getElementById('authBtnSpinner');
+      const label = document.getElementById('authBtnLabel');
+      const input = document.getElementById('authPinInput');
+      if (btn) btn.disabled = isLoading;
+      if (input) input.disabled = isLoading;
+      if (lockIcon) lockIcon.classList.toggle('hidden', isLoading);
+      if (spinner) spinner.classList.toggle('hidden', !isLoading);
+      if (label) label.textContent = isLoading ? '驗證中...' : '解鎖進入看板';
+    }
+
+    function showAuthFormError(message) {
+      const errBox = document.getElementById('authErrorBox');
+      const errText = document.getElementById('authErrorText');
+      const card = document.getElementById('authGateCard');
+      const input = document.getElementById('authPinInput');
+
+      if (errText) errText.textContent = message || '觀看密碼錯誤，請確認後再試';
+      if (errBox) errBox.classList.remove('hidden');
+
+      if (card) {
+        card.classList.remove('auth-shake');
+        void card.offsetWidth;
+        card.classList.add('auth-shake');
+      }
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }
+
+    function setAuthGateView(mode, options = {}) {
+      state.authGateMode = mode;
+
+      const overlay = document.getElementById('authGateOverlay');
+      const checkingView = document.getElementById('authCheckingView');
+      const lockForm = document.getElementById('authLockForm');
+      const errorView = document.getElementById('authErrorView');
+      const schoolNameEl = document.getElementById('authSchoolName');
+      const readonlyEl = document.getElementById('authReadonlyBadge');
+      const adminHintEl = document.getElementById('authAdminHint');
+      const noticeBox = document.getElementById('authNoticeBox');
+      const noticeText = document.getElementById('authNoticeText');
+      const errBox = document.getElementById('authErrorBox');
+      const pinInput = document.getElementById('authPinInput');
+      const rememberCb = document.getElementById('authRememberDevice');
+      const clearCustomBtn = document.getElementById('btnAuthClearCustomGas');
+      const connectErrMsg = document.getElementById('authConnectErrorMsg');
+
+      if (schoolNameEl) {
+        schoolNameEl.textContent = state.config.schoolName || '○○國民中小學';
+      }
+      if (readonlyEl) {
+        readonlyEl.classList.toggle('hidden', !state.readOnly);
+      }
+
+      if (mode === 'unlocked') {
+        document.body.classList.remove('auth-checking', 'auth-locked');
+        if (overlay) overlay.classList.add('hidden');
+        if (pinInput) pinInput.value = '';
+        resetAuthPinInputVisibility();
+        return;
+      }
+
+      document.body.classList.toggle('auth-checking', mode === 'checking');
+      document.body.classList.toggle('auth-locked', mode === 'locked' || mode === 'error');
+      if (overlay) overlay.classList.remove('hidden');
+
+      if (checkingView) checkingView.classList.toggle('hidden', mode !== 'checking');
+      if (lockForm) lockForm.classList.toggle('hidden', mode !== 'locked');
+      if (errorView) errorView.classList.toggle('hidden', mode !== 'error');
+
+      if (mode === 'locked') {
+        document.title = `${state.config.schoolName || '○○國民中小學'} — 教師晨會報告告示板（請輸入密碼）`;
+        setAuthUnlockLoading(false);
+        resetAuthPinInputVisibility();
+        if (pinInput) pinInput.value = '';
+        if (errBox) errBox.classList.add('hidden');
+
+        // 選項 A：記住此裝置預設打勾
+        if (rememberCb && options.resetRemember !== false) {
+          rememberCb.checked = true;
+        }
+
+        if (noticeBox && noticeText) {
+          if (options.notice) {
+            noticeText.textContent = options.notice;
+            noticeBox.classList.remove('hidden');
+          } else {
+            noticeText.textContent = '';
+            noticeBox.classList.add('hidden');
+          }
+        }
+
+        // 非唯讀模式且試算表有設定管理密碼時，顯示行政組長直接輸入管理密碼的貼心提示
+        if (adminHintEl) {
+          adminHintEl.classList.toggle('hidden', state.readOnly || !state.config.requirePin);
+        }
+
+        setTimeout(() => {
+          if (pinInput) pinInput.focus();
+        }, 60);
+      } else if (mode === 'error') {
+        if (connectErrMsg && options.errorMessage) {
+          connectErrMsg.textContent = options.errorMessage;
+        }
+        if (clearCustomBtn) {
+          const canClearCustom = !state.readOnly && !String(DEFAULT_GAS_URL || '').trim();
+          clearCustomBtn.classList.toggle('hidden', !canClearCustom);
+        }
+      }
+    }
+
+    async function fetchCloudBundle(viewPin = '') {
+      const cleanPin = String(viewPin || '').trim();
+
+      // 有提供密碼或系統已啟用觀看密碼時，一律改用 POST Body 傳遞（密碼絕不出現在網址列或瀏覽器紀錄）
+      if (cleanPin || state.config.requireViewPin) {
+        const res = await fetch(state.gasUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'getAll', viewPin: cleanPin })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+
+        // 相容尚未升級的舊版 Code.gs（舊版 POST 不認識 action=getAll 時自動降級改走 GET）
+        if (json && json.status === 'error' && String(json.message || '').includes('未知的操作指令')) {
+          const sep = state.gasUrl.includes('?') ? '&' : '?';
+          const fallbackRes = await fetch(`${state.gasUrl}${sep}action=getAll&_t=${Date.now()}`, {
+            method: 'GET',
+            redirect: 'follow'
+          });
+          if (!fallbackRes.ok) throw new Error(`HTTP ${fallbackRes.status}`);
+          return await fallbackRes.json();
+        }
+        return json;
+      }
+
+      const sep = state.gasUrl.includes('?') ? '&' : '?';
+      const res = await fetch(`${state.gasUrl}${sep}action=getAll&_t=${Date.now()}`, {
+        method: 'GET',
+        redirect: 'follow'
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    }
+
+    function applyCloudResponse(json, { usedPin = '', remember = true, fromManualUnlock = false, showSuccessToast = false } = {}) {
+      if (json.config) {
+        state.config = {
+          ...state.config,
+          ...json.config,
+          requireViewPin: Boolean(json.config.requireViewPin),
+          requirePin: Boolean(json.config.requirePin)
+        };
+      }
+      if (json.weekMeta) {
+        state.weekMeta = json.weekMeta;
+      }
+      if (json.workshops) {
+        state.workshops = json.workshops;
+      }
+      if (Array.isArray(json.announcements)) {
+        state.announcements = json.announcements;
+      }
+
+      const requireViewPin = Boolean(state.config.requireViewPin);
+      const adminGranted = Boolean(json.auth && json.auth.adminGranted);
+
+      if (requireViewPin) {
+        state.adminUnlockedByGate = adminGranted;
+        if (fromManualUnlock && !adminGranted) {
+          state.savedPin = '';
+          localStorage.removeItem(STORAGE_KEYS.PIN);
+          sessionStorage.removeItem(STORAGE_KEYS.PIN_SESSION);
+        }
+        if (usedPin) {
+          persistAuthCredentials({ viewPin: usedPin, remember, adminGranted });
+        }
+      } else {
+        // 若試算表已清空 viewPin（解除全站密碼鎖），清除舊暫存的觀看密碼
+        state.activeViewPin = '';
+        state.adminUnlockedByGate = false;
+        localStorage.removeItem(STORAGE_KEYS.VIEW_PIN);
+        sessionStorage.removeItem(STORAGE_KEYS.VIEW_PIN_SESSION);
+      }
+
+      state.viewUnlocked = true;
+      state.lastSync = new Date();
+      setAuthGateView('unlocked');
+      saveLocalData();
+      updateHeaderUI();
+      renderAll();
+
+      if (fromManualUnlock) {
+        if (adminGranted && !state.readOnly) {
+          showToast('已驗證管理密碼，解鎖看板並自動帶入編輯權限', 'success');
+        } else if (state.readOnly) {
+          showToast('密碼驗證通過，已進入唯讀閱覽模式', 'success');
+        } else {
+          showToast('密碼驗證通過，歡迎使用教師晨會報告看板', 'success');
+        }
+      } else if (showSuccessToast) {
+        showToast('已成功與 Google 試算表同步最新資料', 'success');
+      }
+    }
+
+    function handleAuthRequiredResponse(json, noticeOverride = '') {
+      closeAllOverlaysForLock();
+      clearAllAuthAndCache();
+
+      if (json && json.schoolName) {
+        state.config.schoolName = json.schoolName;
+      }
+      state.config.requireViewPin = true;
+      if (json && json.requirePin !== undefined) {
+        state.config.requirePin = Boolean(json.requirePin);
+      }
+
+      setAuthGateView('locked', {
+        notice: noticeOverride || '',
+        resetRemember: true
+      });
+    }
+
+    async function bootstrapCloudAccess(showSuccessToast = false) {
+      if (!state.gasUrl) return;
+      setAuthGateView('checking');
+
+      const stored = getStoredViewPin();
+      state.rememberDevice = stored.remembered;
+
+      try {
+        const json = await fetchCloudBundle(stored.pin);
+
+        if (json.status === 'auth_required') {
+          const notice = stored.pin ? '觀看密碼已變更或已失效，請重新輸入新密碼' : '';
+          handleAuthRequiredResponse(json, notice);
+          return;
+        }
+
+        if (json.status !== 'ok') {
+          throw new Error(json.message || '回傳格式錯誤');
+        }
+
+        applyCloudResponse(json, {
+          usedPin: stored.pin,
+          remember: stored.remembered,
+          fromManualUnlock: false,
+          showSuccessToast
+        });
+      } catch (err) {
+        console.error('雲端驗證與載入失敗:', err);
+        setAuthGateView('error', {
+          errorMessage: `無法連線至 Google 試算表（${err.message || '網路異常'}）。請確認網路連線，並確認 GAS 部署之存取權限設為「所有人」。`
+        });
+      }
+    }
+
+    async function handleAuthUnlockSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('authPinInput');
+      const rememberCb = document.getElementById('authRememberDevice');
+      const enteredPin = (input ? input.value : '').trim();
+      const remember = rememberCb ? rememberCb.checked : true;
+
+      if (!enteredPin) {
+        showAuthFormError('請先輸入校內觀看密碼');
+        return;
+      }
+
+      const errBox = document.getElementById('authErrorBox');
+      if (errBox) errBox.classList.add('hidden');
+      setAuthUnlockLoading(true);
+
+      try {
+        const json = await fetchCloudBundle(enteredPin);
+
+        if (json.status === 'auth_required') {
+          // 驗證失敗時同步清除舊快取，防止殘留舊資料
+          localStorage.removeItem(STORAGE_KEYS.DATA);
+          if (json.schoolName) {
+            state.config.schoolName = json.schoolName;
+            const sn = document.getElementById('authSchoolName');
+            if (sn) sn.textContent = json.schoolName;
+          }
+          if (json.requirePin !== undefined) {
+            state.config.requirePin = Boolean(json.requirePin);
+            const adminHintEl = document.getElementById('authAdminHint');
+            if (adminHintEl) {
+              adminHintEl.classList.toggle('hidden', state.readOnly || !state.config.requirePin);
+            }
+          }
+          setAuthUnlockLoading(false);
+          showAuthFormError(json.message || '觀看密碼錯誤，請確認後再試');
+          return;
+        }
+
+        if (json.status !== 'ok') {
+          throw new Error(json.message || '驗證服務回傳異常');
+        }
+
+        setAuthUnlockLoading(false);
+        applyCloudResponse(json, {
+          usedPin: enteredPin,
+          remember,
+          fromManualUnlock: true,
+          showSuccessToast: false
+        });
+      } catch (err) {
+        console.error('密碼驗證連線錯誤:', err);
+        setAuthUnlockLoading(false);
+        showAuthFormError('連線至雲端驗證服務失敗，請確認網路連線後再試');
+      }
+    }
+
+    function lockAndLogout() {
+      if (!state.gasUrl || !state.config.requireViewPin) return;
+      closeAllOverlaysForLock();
+      clearAllAuthAndCache();
+      setAuthGateView('locked', {
+        notice: '已鎖定看板並清除本機暫存密碼與快取資料，下次檢視請重新輸入密碼。',
+        resetRemember: true
+      });
+      showToast('已鎖定看板並清除本機暫存', 'info');
+    }
+
+    function retryCloudAuth() {
+      bootstrapCloudAccess(false);
+    }
+
+    function clearCustomGasAndEnterDemo() {
+      if (state.readOnly || String(DEFAULT_GAS_URL || '').trim()) return;
+      localStorage.removeItem(STORAGE_KEYS.GAS_URL);
+      try {
+        const u = new URL(window.location.href);
+        if (u.searchParams.has('gas')) {
+          u.searchParams.delete('gas');
+          window.history.replaceState({}, '', u.toString());
+        }
+      } catch (_) {}
+      clearAllAuthAndCache();
+      state.gasUrl = '';
+      state.config.requireViewPin = false;
+      state.config.requirePin = false;
+      state.viewUnlocked = true;
+      loadLocalData();
+      setAuthGateView('unlocked');
+      updateHeaderUI();
+      renderAll();
+      showToast('已清除自訂 GAS 網址並切換回本機展示模式', 'info');
+    }
+
     // ==================== 初始化 ====================
     function init() {
       const deptSelect = document.getElementById('formDept');
@@ -1815,7 +2551,7 @@
       const urlGas = params.get('gas');
       const storedGas = localStorage.getItem(STORAGE_KEYS.GAS_URL);
       state.gasUrl = (urlGas || storedGas || DEFAULT_GAS_URL || '').trim();
-      state.savedPin = localStorage.getItem(STORAGE_KEYS.PIN) || '';
+      state.savedPin = getStoredAdminPin();
 
       // 讀取使用者偏好的排序與簡報模式
       const storedSort = localStorage.getItem(STORAGE_KEYS.SORT_MODE);
@@ -1830,14 +2566,10 @@
         document.getElementById('readonlyBadge').classList.remove('hidden');
       }
 
-      loadLocalData();
       state.selectedWeek = getCurrentSundayKey();
-
-      updateHeaderUI();
       setSortMode(state.sortMode, false);
       setSearchScope('week', false);
       setViewMode('grid', false);
-      renderAll();
       initPenAnnotationSystem();
       initLaserPointerSystem();
 
@@ -1850,12 +2582,21 @@
         if (presState.open) updatePresScrollHint();
       });
 
+      // 分流啟動：有連線 GAS 時先由後端驗證存取權限（驗證通過前絕不載入本機舊快取）；未連線 GAS 則直接進入展示模式
       if (state.gasUrl) {
-        syncFromCloud(false);
+        bootstrapCloudAccess(false);
+      } else {
+        state.viewUnlocked = true;
+        loadLocalData();
+        setAuthGateView('unlocked');
+        updateHeaderUI();
+        renderAll();
       }
 
-      // 全站統一鍵盤快捷鍵（無衝突、輸入框打字時自動防誤觸）
+      // 全站統一鍵盤快捷鍵（無衝突、鎖定畫面與輸入框打字時自動防誤觸）
       document.addEventListener('keydown', (e) => {
+        if (isAuthGateBlocking()) return;
+
         // Alt + D 快速開關螢幕畫筆
         if (e.altKey && (e.key === 'd' || e.key === 'D')) {
           e.preventDefault();
@@ -2029,6 +2770,11 @@
     }
 
     function saveLocalData() {
+      // 若啟用觀看密碼鎖且未勾選「記住此裝置」（公用電腦模式），不將校內公告寫入本機 localStorage
+      if (state.gasUrl && state.config.requireViewPin && !state.rememberDevice) {
+        localStorage.removeItem(STORAGE_KEYS.DATA);
+        return;
+      }
       localStorage.setItem(STORAGE_KEYS.DATA, JSON.stringify({
         config: state.config,
         weekMeta: state.weekMeta,
@@ -3134,35 +3880,29 @@
         return;
       }
 
+      if (isAuthGateBlocking()) {
+        bootstrapCloudAccess(showSuccessToast);
+        return;
+      }
+
       setSyncing(true);
       try {
-        const sep = state.gasUrl.includes('?') ? '&' : '?';
-        const res = await fetch(`${state.gasUrl}${sep}action=getAll&_t=${Date.now()}`, {
-          method: 'GET',
-          redirect: 'follow'
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
+        const json = await fetchCloudBundle(state.activeViewPin);
+
+        if (json.status === 'auth_required') {
+          handleAuthRequiredResponse(json, '觀看密碼已啟用或變更，請輸入新密碼以繼續檢視');
+          showToast('觀看密碼已更新，請重新驗證', 'info');
+          return;
+        }
+
         if (json.status !== 'ok') throw new Error(json.message || '回傳格式錯誤');
 
-        if (json.config) {
-          state.config = { ...state.config, ...json.config };
-        }
-        if (json.weekMeta) {
-          state.weekMeta = json.weekMeta;
-        }
-        if (json.workshops) {
-          state.workshops = json.workshops;
-        }
-        if (Array.isArray(json.announcements)) {
-          state.announcements = json.announcements;
-        }
-
-        state.lastSync = new Date();
-        saveLocalData();
-        updateHeaderUI();
-        renderAll();
-        if (showSuccessToast) showToast('已成功與 Google 試算表同步最新資料', 'success');
+        applyCloudResponse(json, {
+          usedPin: state.activeViewPin,
+          remember: state.rememberDevice,
+          fromManualUnlock: false,
+          showSuccessToast
+        });
       } catch (err) {
         console.error('GAS 同步失敗:', err);
         showToast('雲端同步失敗，請確認 GAS 網址與存取權限（須設為「所有人」）', 'error');
@@ -3174,17 +3914,36 @@
     async function postToGas(action, payload, customPin = '') {
       if (!state.gasUrl) return { localOnly: true };
 
-      const pinToUse = customPin || state.savedPin || '';
+      const pinToUse = (customPin || state.savedPin || '').trim();
       const res = await fetch(state.gasUrl, {
         method: 'POST',
         redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action, pin: pinToUse, data: payload })
+        body: JSON.stringify({
+          action,
+          pin: pinToUse,
+          viewPin: state.activeViewPin || '',
+          data: payload
+        })
       });
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
+
+      if (json.status === 'auth_required') {
+        handleAuthRequiredResponse(json, '觀看密碼已變更或尚未驗證，請重新輸入密碼');
+        throw new Error(json.message || '需要重新輸入觀看密碼');
+      }
+
       if (json.status !== 'ok') {
+        // 若管理密碼於試算表已變更，自動清除本機過期的 savedPin，避免下次無法顯示密碼輸入框
+        if (json.code === 'INVALID_ADMIN_PIN' && !customPin && state.savedPin) {
+          state.savedPin = '';
+          state.adminUnlockedByGate = false;
+          localStorage.removeItem(STORAGE_KEYS.PIN);
+          sessionStorage.removeItem(STORAGE_KEYS.PIN_SESSION);
+          updateHeaderUI();
+        }
         throw new Error(json.message || '伺服器寫入失敗');
       }
       state.lastSync = new Date();
@@ -3228,6 +3987,21 @@
       const info = getWeekRangeInfo(state.selectedWeek);
       document.getElementById('headerSchoolTitle').textContent = `${state.config.schoolName} 教師晨會報告看板`;
       document.title = `${state.config.schoolName} — ${info.fullRange} 教師晨會報告看板`;
+
+      // 頂部「鎖定」按鈕：連線 GAS 且試算表有設定 viewPin 時顯示（一般模式與 ?view=readonly 皆顯示）
+      const lockBtn = document.getElementById('btnHeaderLock');
+      if (lockBtn) {
+        const showLock = Boolean(state.gasUrl && state.config.requireViewPin);
+        lockBtn.classList.toggle('hidden', !showLock);
+      }
+
+      // 透過管理密碼於鎖定頁一次解鎖時，低調顯示「管理權限已解鎖」徽章
+      const adminBadge = document.getElementById('adminUnlockedBadge');
+      if (adminBadge) {
+        const showAdminBadge = Boolean(state.gasUrl && state.config.requireViewPin && state.adminUnlockedByGate && !state.readOnly);
+        adminBadge.classList.toggle('hidden', !showAdminBadge);
+      }
+
       renderYearAndWeekSelectors();
       updateSyncBadge();
     }
@@ -5394,6 +6168,21 @@ ${tHtmlClose}`;
       document.getElementById('cfgGasUrl').value = state.gasUrl || '';
       document.getElementById('cfgSavedPin').value = state.savedPin || '';
       document.getElementById('cfgReadOnlyUrl').value = getReadOnlyShareUrl();
+
+      const viewPinBadge = document.getElementById('cfgViewPinStatusBadge');
+      if (viewPinBadge) {
+        if (!state.gasUrl) {
+          viewPinBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+          viewPinBadge.textContent = '本機展示模式（未鎖定）';
+        } else if (state.config.requireViewPin) {
+          viewPinBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+          viewPinBadge.textContent = '🔒 已啟用觀看密碼鎖';
+        } else {
+          viewPinBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600';
+          viewPinBadge.textContent = '未設定觀看密碼（公開存取）';
+        }
+      }
+
       document.getElementById('settingsModal').classList.remove('hidden');
     }
 
@@ -5409,10 +6198,21 @@ ${tHtmlClose}`;
       state.savedPin = newPin;
 
       localStorage.setItem(STORAGE_KEYS.GAS_URL, newGasUrl);
-      localStorage.setItem(STORAGE_KEYS.PIN, newPin);
-      saveLocalData();
+      // 尊重公用電腦設定：若啟用觀看密碼鎖且未勾選記住此裝置，管理密碼僅存分頁 sessionStorage
+      if (state.gasUrl && state.config.requireViewPin && !state.rememberDevice) {
+        localStorage.removeItem(STORAGE_KEYS.PIN);
+        if (newPin) {
+          sessionStorage.setItem(STORAGE_KEYS.PIN_SESSION, newPin);
+        } else {
+          sessionStorage.removeItem(STORAGE_KEYS.PIN_SESSION);
+        }
+      } else {
+        sessionStorage.removeItem(STORAGE_KEYS.PIN_SESSION);
+        localStorage.setItem(STORAGE_KEYS.PIN, newPin);
+      }
 
       if (state.gasUrl && !gasChanged) {
+        saveLocalData();
         try {
           await postToGas('saveConfig', { schoolName: newSchool });
         } catch (err) {
@@ -5420,13 +6220,35 @@ ${tHtmlClose}`;
         }
       }
 
-      updateHeaderUI();
       closeModal('settingsModal');
 
-      if (state.gasUrl) {
-        syncFromCloud(true);
-      } else {
+      if (!state.gasUrl) {
+        state.config.requireViewPin = false;
+        state.activeViewPin = '';
+        state.adminUnlockedByGate = false;
+        state.viewUnlocked = true;
+        localStorage.removeItem(STORAGE_KEYS.VIEW_PIN);
+        sessionStorage.removeItem(STORAGE_KEYS.VIEW_PIN_SESSION);
+        if (gasChanged) {
+          loadLocalData();
+          state.config.schoolName = newSchool;
+        }
+        saveLocalData();
+        updateHeaderUI();
+        renderAll();
         showToast('設定已儲存（目前為本機展示模式）', 'success');
+      } else if (gasChanged) {
+        // 切換新的 GAS 端點時，清空舊快取與舊觀看密碼，重新走完整安全驗證流程
+        localStorage.removeItem(STORAGE_KEYS.DATA);
+        localStorage.removeItem(STORAGE_KEYS.VIEW_PIN);
+        sessionStorage.removeItem(STORAGE_KEYS.VIEW_PIN_SESSION);
+        state.activeViewPin = '';
+        state.adminUnlockedByGate = false;
+        state.viewUnlocked = false;
+        bootstrapCloudAccess(true);
+      } else {
+        updateHeaderUI();
+        syncFromCloud(true);
       }
     }
 
