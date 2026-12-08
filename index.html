@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>國中小各處室教師晨會報告告示板</title>
+  <title>龍目國民小學 — 教師晨會報告告示板</title>
   <!-- 瀏覽器分頁與書籤校徽小圖示 (Favicon) -->
   <link rel="icon" type="image/png" href="./school.png" />
   <link rel="apple-touch-icon" href="./school.png" />
@@ -177,7 +177,7 @@
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <h1 id="headerSchoolTitle" class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-                龍目國民小學晨會報告看板
+                龍目國民小學 教師晨會報告看板
               </h1>
               <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
@@ -1328,7 +1328,7 @@
       <!-- 學校名稱與晨會狀態 -->
       <div class="space-y-1.5">
         <h2 id="blackoutSchoolName" class="text-2xl sm:text-3xl font-bold tracking-widest text-slate-100">
-          ○○國民中小學
+          龍目國民小學
         </h2>
         <p id="blackoutSubtitle" class="text-sm sm:text-base font-medium text-slate-400 tracking-wide">
           教師晨會進行中
@@ -1387,7 +1387,7 @@
 
           <div class="space-y-1">
             <h2 id="authSchoolName" class="text-xl font-bold tracking-tight text-slate-900">
-              ○○國民中小學
+              龍目國民小學
             </h2>
             <p class="text-sm font-medium text-slate-500">
               教師晨會報告告示板
@@ -1530,6 +1530,8 @@
     // 貼上後，全校老師打開 GitHub 網頁就會自動連線到 Google 試算表，無須各自設定！
     // =========================================================================
     const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyA5f5bWha8N93YhT-9LCGC91iXdjISqD7f6WXqqz22WchjHEMPDcH-MxukBoLCi2dx/exec";
+    // 預設學校名稱（載入雲端試算表設定前優先顯示；若試算表「系統設定」已設定 schoolName，連線後會自動以試算表為主）
+    const DEFAULT_SCHOOL_NAME = "龍目國民小學";
 
     // 校徽防破圖備援：若當前目錄尚未放置 school.png，自動退回原版深色文件圖示
     function fallbackHeaderLogo(imgEl) {
@@ -1750,7 +1752,7 @@
     // 系統狀態
     let state = {
       config: {
-        schoolName: '○○國民中小學',
+        schoolName: DEFAULT_SCHOOL_NAME,
         requirePin: false,
         requireViewPin: false
       },
@@ -1865,7 +1867,7 @@
 
       return {
         config: {
-          schoolName: '○○國民中小學',
+          schoolName: DEFAULT_SCHOOL_NAME,
           requirePin: false,
           requireViewPin: false
         },
@@ -2227,7 +2229,7 @@
       const connectErrMsg = document.getElementById('authConnectErrorMsg');
 
       if (schoolNameEl) {
-        schoolNameEl.textContent = state.config.schoolName || '○○國民中小學';
+        schoolNameEl.textContent = state.config.schoolName || DEFAULT_SCHOOL_NAME;
       }
       if (readonlyEl) {
         readonlyEl.classList.toggle('hidden', !state.readOnly);
@@ -2250,7 +2252,7 @@
       if (errorView) errorView.classList.toggle('hidden', mode !== 'error');
 
       if (mode === 'locked') {
-        document.title = `${state.config.schoolName || '○○國民中小學'} — 教師晨會報告告示板（請輸入密碼）`;
+        document.title = `${state.config.schoolName || DEFAULT_SCHOOL_NAME} — 教師晨會報告告示板（請輸入密碼）`;
         setAuthUnlockLoading(false);
         resetAuthPinInputVisibility();
         if (pinInput) pinInput.value = '';
@@ -2825,7 +2827,7 @@
       blackoutState.active = true;
       const schoolEl = document.getElementById('blackoutSchoolName');
       const subEl = document.getElementById('blackoutSubtitle');
-      if (schoolEl) schoolEl.textContent = state.config.schoolName || '○○國民中小學';
+      if (schoolEl) schoolEl.textContent = state.config.schoolName || DEFAULT_SCHOOL_NAME;
       if (subEl) subEl.textContent = `教師晨會進行中 · ${getSelectedWeekLabel(true)}`;
 
       updateBlackoutClock();
@@ -4500,7 +4502,7 @@
       const includeDuty = document.getElementById('lineOptIncludeDuty').checked;
       const includeUrl = document.getElementById('lineOptIncludeUrl').checked;
 
-      const school = state.config.schoolName || '○○國民中小學';
+      const school = state.config.schoolName || DEFAULT_SCHOOL_NAME;
       const weekLabel = getSelectedWeekLabel(true);
       const meta = state.weekMeta[state.selectedWeek] || {};
       const ws = state.workshops[state.selectedWeek];
@@ -5702,7 +5704,7 @@
       const meta = state.weekMeta[state.selectedWeek] || {};
       const ws = state.workshops[state.selectedWeek];
       const todayStr = new Date().toLocaleDateString('zh-TW');
-      const school = state.config.schoolName || '○○國民中小學';
+      const school = state.config.schoolName || DEFAULT_SCHOOL_NAME;
       const weekLabel = getSelectedWeekLabel(true);
 
       let deptSectionsHtml = '';
@@ -5885,7 +5887,7 @@ ${tHtmlClose}`;
       const weekItems = getWeekAnnouncements();
       const meta = state.weekMeta[state.selectedWeek] || {};
       const ws = state.workshops[state.selectedWeek];
-      const school = state.config.schoolName || '○○國民中小學';
+      const school = state.config.schoolName || DEFAULT_SCHOOL_NAME;
       const wkInfo = getWeekRangeInfo(state.selectedWeek);
       const termLabel = (meta.termWeekLabel || '').trim();
       const priorityText = { urgent: '急件', important: '重要', normal: '一般' };
@@ -6187,7 +6189,7 @@ ${tHtmlClose}`;
     }
 
     async function saveSettings() {
-      const newSchool = document.getElementById('cfgSchoolName').value.trim() || '○○國民中小學';
+      const newSchool = document.getElementById('cfgSchoolName').value.trim() || DEFAULT_SCHOOL_NAME;
       const newGasUrl = document.getElementById('cfgGasUrl').value.trim();
       const newPin = document.getElementById('cfgSavedPin').value.trim();
 
