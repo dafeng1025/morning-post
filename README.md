@@ -3,7 +3,7 @@
 一套專為國中小行政團隊與教師設計的**零伺服器、零主機費用**晨會報告協作與簡報系統。  
 前端為單一靜態 HTML（可直接部署於 **GitHub Pages**），後端串接 **Google 試算表 + Google Apps Script（GAS）**，支援多處室線上填報、晨會大屏簡報輔助、雙層密碼門禁保護與一鍵匯出會議紀錄。
 
-> 目前預設校名為 **龍目國民小學**，各校可於程式碼頂部常數與 Google 試算表「系統設定」自由客製。
+> 目前預設校名為 **OO國民小學**，各校可於程式碼頂部常數與 Google 試算表「系統設定」自由客製。
 
 ---
 
@@ -90,7 +90,7 @@ flowchart LR
 1. 開啟 `index_locked.html`，找到 `<script>` 區塊最上方的設定常數並填入您的資料：
    ```javascript
    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/您的部署ID/exec";
-   const DEFAULT_SCHOOL_NAME = "龍目國民小學";
+   const DEFAULT_SCHOOL_NAME = "OO國民小學";
    ```
    *(若更改校名，也可一併調整檔案中的 `<title>` 與 `#headerSchoolTitle`、`#blackoutSchoolName`、`#authSchoolName` 預設文字，避免載入瞬間顯示舊校名。)*
 2. 將 `index_locked.html` 重新命名為 `index.html`（或保留檔名並透過對應路徑存取），若有校徽可同層放入 `school.png`。
@@ -101,7 +101,7 @@ flowchart LR
 
 | `key` | `value` 範例 | 說明 |
 | --- | --- | --- |
-| `schoolName` | `龍目國民小學` | 學校顯示名稱（亦可由網頁右上角「系統設定」修改）。 |
+| `schoolName` | `OO國民小學` | 學校顯示名稱（亦可由網頁右上角「系統設定」修改）。 |
 | `viewPin` | `20260901`（或留空） | **全站觀看密碼**。填入即刻啟動全站門禁鎖；清空即恢復公開閱覽。 |
 | `adminPin` | `8888`（或留空） | **管理編輯密碼**。填入後新增／編輯／刪除須驗證此密碼；留空則不限制編輯。 |
 
